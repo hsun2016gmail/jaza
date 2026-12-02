@@ -5,7 +5,7 @@
 <div id="app" class="hidden"><div class="card"><h2 id="welcome"></h2><button onclick="location.reload()">خروج</button></div><div id="shop" class="hidden"><div class="card"><h3 id="posTitle">الكاشير</h3><div class="grid" id="services"></div><div id="cart"></div><div class="row"><span>الإجمالي</span><b id="total">0 ر.س</b></div><button class="g" onclick="checkout()">إتمام + حفظ في Supabase ✅</button><p id="done"></p></div></div></div>
 <script>
 const SUPABASE_URL="https://hroyjqewrrlgmtgvfieg.supabase.co";
-const SUPABASE_KEY="ضع_الـ_KEY_هنا";
+const SUPABASE_KEY="eyJ...";
 let services=[],cart=[],sales=0;
 function showLogin(){document.getElementById('landing').classList.add('hidden');document.getElementById('login').classList.remove('hidden');}
 function login(){let u=document.getElementById('u').value.trim(),p=document.getElementById('p').value.trim();let ok=false,name='';
