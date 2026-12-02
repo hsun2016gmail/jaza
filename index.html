@@ -1,106 +1,15 @@
-import http from 'node:http';
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
-
-const SECRET = process.env.SECRET || 'change-me-in-production';
-const db = new DatabaseSync(process.env.DB || 'jaza.db');
-db.exec(`
-CREATE TABLE IF NOT EXISTS shops(id INTEGER PRIMARY KEY, name TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, shop_id INTEGER, email TEXT UNIQUE, pass TEXT, role TEXT DEFAULT 'owner');
-CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY, shop_id INTEGER, name TEXT, barcode TEXT, price REAL, stock INTEGER DEFAULT 0);
-CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY, shop_id INTEGER, no INTEGER, total REAL, vat REAL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, invoice_id INTEGER, product_id INTEGER, name TEXT, qty INTEGER, price REAL);
-`);
-
-const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
-const hash = (p, s = crypto.randomBytes(16).toString('hex')) => s + ':' + crypto.scryptSync(p, s, 32).toString('hex');
-const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const check = (p, h) => same(hash(p, h.split(':')[0]), h);
-const mac = b => crypto.createHmac('sha256', SECRET).update(b).digest('base64url');
-const sign = d => { const b = Buffer.from(JSON.stringify(d)).toString('base64url'); return b + '.' + mac(b); };
-const verify = t => {
-  try {
-    const [b, s] = t.split('.');
-    if (!same(s, mac(b))) return null;
-    const d = JSON.parse(Buffer.from(b, 'base64url'));
-    return d.exp > Date.now() ? d : null;
-  } catch { return null; }
-};
-const body = req => new Promise(r => {
-  let d = '';
-  req.on('data', c => { d += c; if (d.length > 1e6) req.destroy(); });
-  req.on('end', () => { try { r(JSON.parse(d || '{}')); } catch { r({}); } });
-});
-const token = (uid, shop) => sign({ uid, shop, exp: Date.now() + 7 * 864e5 });
-
-http.createServer(async (req, res) => {
-  const p = new URL(req.url, 'http://x').pathname, m = req.method;
-  if (!p.startsWith('/api/')) {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    return res.end(fs.readFileSync(path.join(import.meta.dirname, 'public/index.html')));
-  }
-  const b = await body(req);
-  try {
-    if (p === '/api/register' && m === 'POST') {
-      const email = String(b.email || '').toLowerCase().trim();
-      if (!b.shop || !email || String(b.password || '').length < 8) return json(res, 400, { error: 'بيانات ناقصة (كلمة المرور 8 أحرف على الأقل)' });
-      if (db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return json(res, 400, { error: 'البريد مسجّل مسبقاً' });
-      const s = db.prepare('INSERT INTO shops(name) VALUES(?)').run(String(b.shop));
-      const u = db.prepare('INSERT INTO users(shop_id,email,pass) VALUES(?,?,?)').run(s.lastInsertRowid, email, hash(b.password));
-      return json(res, 200, { token: token(Number(u.lastInsertRowid), Number(s.lastInsertRowid)) });
-    }
-    if (p === '/api/login' && m === 'POST') {
-      const U = db.prepare('SELECT * FROM users WHERE email=?').get(String(b.email || '').toLowerCase().trim());
-      if (!U || !check(String(b.password || ''), U.pass)) return json(res, 401, { error: 'بيانات الدخول غير صحيحة' });
-      return json(res, 200, { token: token(U.id, U.shop_id) });
-    }
-
-    const A = verify((req.headers.authorization || '').slice(7));
-    if (!A) return json(res, 401, { error: 'يلزم تسجيل الدخول' });
-
-    if (p === '/api/products' && m === 'GET')
-      return json(res, 200, db.prepare('SELECT id,name,barcode,price,stock FROM products WHERE shop_id=? ORDER BY name').all(A.shop));
-
-    if (p === '/api/products' && m === 'POST') {
-      if (!b.name || !(b.price > 0)) return json(res, 400, { error: 'الاسم والسعر مطلوبان' });
-      db.prepare('INSERT INTO products(shop_id,name,barcode,price,stock) VALUES(?,?,?,?,?)')
-        .run(A.shop, String(b.name), String(b.barcode || ''), +b.price, Math.max(0, Math.floor(b.stock || 0)));
-      return json(res, 200, { ok: true });
-    }
-
-    if (p === '/api/sales' && m === 'POST') {
-      const items = Array.isArray(b.items) ? b.items : [];
-      if (!items.length) return json(res, 400, { error: 'السلة فارغة' });
-      db.exec('BEGIN');
-      try {
-        let total = 0; const rows = [];
-        for (const it of items) {
-          const P = db.prepare('SELECT * FROM products WHERE id=? AND shop_id=?').get(it.id, A.shop);
-          const q = Math.floor(it.qty);
-          if (!P || !(q >= 1)) throw new Error('منتج غير صالح');
-          if (P.stock < q) throw new Error('المخزون غير كافٍ: ' + P.name);
-          total += P.price * q; rows.push([P, q]);
-        }
-        total = +total.toFixed(2);
-        const vat = +(total * 15 / 115).toFixed(2); // الأسعار شاملة الضريبة
-        const no = db.prepare('SELECT COALESCE(MAX(no),0)+1 n FROM invoices WHERE shop_id=?').get(A.shop).n;
-        const inv = db.prepare('INSERT INTO invoices(shop_id,no,total,vat) VALUES(?,?,?,?)').run(A.shop, no, total, vat);
-        for (const [P, q] of rows) {
-          db.prepare('INSERT INTO items(invoice_id,product_id,name,qty,price) VALUES(?,?,?,?,?)').run(inv.lastInsertRowid, P.id, P.name, q, P.price);
-          db.prepare('UPDATE products SET stock=stock-? WHERE id=?').run(q, P.id);
-        }
-        db.exec('COMMIT');
-        return json(res, 200, { no, total, vat });
-      } catch (e) { db.exec('ROLLBACK'); return json(res, 400, { error: e.message }); }
-    }
-
-    if (p === '/api/report' && m === 'GET') {
-      const t = db.prepare("SELECT COUNT(*) c, COALESCE(SUM(total),0) t, COALESCE(SUM(vat),0) v FROM invoices WHERE shop_id=? AND date(created_at)=date('now')").get(A.shop);
-      const last = db.prepare('SELECT no,total,created_at FROM invoices WHERE shop_id=? ORDER BY id DESC LIMIT 10').all(A.shop);
-      return json(res, 200, { ...t, last });
-    }
-    json(res, 404, { error: 'غير موجود' });
-  } catch (e) { console.error(e); json(res, 500, { error: 'خطأ في الخادم' }); }
-}).listen(process.env.PORT || 3000, () => console.log('JAZA يعمل على http://localhost:' + (process.env.PORT || 3000)));
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>جازة JAZA</title><style>body{margin:0;font-family:sans-serif;background:#fff}header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:#fff;border-bottom:1px solid #eee;flex-wrap:wrap;gap:8px}.logo{font-weight:800;font-size:20px}.logo span{background:#FF6B00;color:#fff;border-radius:50%;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center}.btn{padding:10px 16px;border-radius:10px;border:0;font-weight:700;background:#FF6B00;color:#fff}.btn.w{background:#fff;color:#FF6B00;border:1px solid #eee}.hero{background:#FF6B00;color:#fff;margin:14px;border-radius:22px;padding:28px 18px;text-align:center}.card{background:#fff;margin:14px;padding:16px;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.08)}input{width:100%;padding:12px;border:1px solid #E5E7EB;border-radius:10px;margin:7px 0;box-sizing:border-box}button{padding:12px 16px;border:0;border-radius:10px;background:#FF6B00;color:#fff;font-weight:700;margin:4px}button.g{background:#16A34A}.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #EEE}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hidden{display:none}.svc{background:#FFF7ED;border:1px solid #FDBA74;border-radius:12px;padding:14px;text-align:center}@media(max-width:700px){.btn{padding:8px 12px;font-size:13px}}</style></head><body>
+<header><div class="logo"><span>ج</span> جازة JAZA</div><div><button class="btn w" onclick="showLogin()">دخول</button> <button class="btn" onclick="showLogin()">ابدأ مجاناً</button></div></header>
+<div id="landing"><div class="hero"><h1>نظام جازة - محاسبي + نقاط بيع + فواتير ZATCA</h1><p>جرّب 14 يوم مجاناً — باقات: 52 / 79 / 143 ر.س</p><div><button class="btn w" onclick="showLogin()">ابدأ مجاناً ←</button></div></div></div>
+<div id="login" class="card hidden"><h2>تسجيل الدخول</h2><input id="u" placeholder="اسم المستخدم"><input id="p" type="password" placeholder="الرقم السري"><button onclick="login()">دخول</button><p id="err"></p></div>
+<div id="app" class="hidden"><div class="card"><h2 id="welcome"></h2><button onclick="location.reload()">خروج</button></div><div id="shop" class="hidden"><div class="card"><h3 id="posTitle">الكاشير</h3><div class="grid" id="services"></div><div id="cart"></div><div class="row"><span>الإجمالي</span><b id="total">0 ر.س</b></div><button class="g" onclick="checkout()">إتمام + حفظ في Supabase ✅</button><p id="done"></p></div></div></div>
+<script>
+const SUPABASE_URL="https://hroyjqewrrlgmtgvfieg.supabase.co";
+const SUPABASE_KEY="ضع_الـ_KEY_هنا";
+let services=[],cart=[],sales=0;
+function showLogin(){document.getElementById('landing').classList.add('hidden');document.getElementById('login').classList.remove('hidden');}
+function login(){let u=document.getElementById('u').value.trim(),p=document.getElementById('p').value.trim();let ok=false,name='';
+if(u=='admin'&&p=='3333'){ok=true;name='مالك جازة';}
+else if(u=='ghayth'&&p=='7741'){ok=true;name='قصة غيث';services=[{n:'قص شعر',p:40},{n:'ذقن',p:25},{n:'استشوار',p:30},{n:'صبغة',p:80},{n:'بشرة',p:60}];}
+if(!ok){document.getElementById('err').textContent='اليوزر أو الرقم غلط';return;}
+document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('welcome').textContent='أهلاً - '+name;document.getElement
