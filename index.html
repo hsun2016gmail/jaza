@@ -1,0 +1,17 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>جازة JAZA</title><link rel="stylesheet" href="src/style.css"></head><body>
+<header><h1>جازة JAZA</h1><p>نظام محاسبي + نقاط بيع + ZATCA</p></header>
+<div id="landing" class="card"><h2>نظام جازة - مثل فودكس</h2><p>جرّب 14 يوم مجاناً - باقات: اقتصادي 52 / أساسي 79 / شامل 143 ر.س</p><button onclick="showLogin()">دخول</button> <button class="g" onclick="alert('سجل مجاناً - تواصل واتساب')">ابدأ مجاناً</button></div>
+<div id="login" class="card hidden"><h2>تسجيل الدخول</h2><input id="u" placeholder="اسم المستخدم"><input id="p" type="password" placeholder="الرقم السري"><button onclick="login()">دخول</button><p id="err"></p></div>
+<div id="app" class="hidden"><div class="card"><h2 id="welcome"></h2><p id="role"></p><button onclick="location.reload()">خروج</button></div>
+<div id="admin" class="hidden"><div class="card"><h3>لوحة مالك جازة</h3><div class="row"><span>المحلات</span><b>2</b></div><div class="row"><span>إيراد شهري</span><b>158 ر.س</b></div></div>
+<div class="card"><h3>🎨 الثيمات</h3><button onclick="setTheme('#FF6B00')">برتقالي</button> <button onclick="setTheme('#16A34A')">أخضر</button> <button onclick="setTheme('#2563EB')">أزرق</button></div>
+<div class="card"><h3>➕ أنشئ حساب عميل</h3><input id="ns_name" placeholder="اسم المحل"><input id="ns_user" placeholder="يوزر"><input id="ns_pin" placeholder="رقم سري"><button class="g" onclick="createShop()">إنشاء</button><p id="ns_msg"></p></div></div>
+<div id="shop" class="hidden">
+<div class="card"><h3 id="posTitle">الكاشير</h3><div class="grid" id="services"></div><div id="cart"></div><div class="row"><span>الإجمالي</span><b id="total">0 ر.س</b></div><button class="g" onclick="checkout()">إتمام + ZATCA</button><p id="done"></p></div>
+<div class="card"><h3>💳 ولاء - اجمع 5 والسادس مجاناً</h3><p>أحمد 5/6 - باقي ختم واحد! | سارة 3/6 | محمد 6/6 يستحق مجاني</p><button onclick="alert('تم إضافة ختم')">أضف ختم +1</button></div>
+<div class="card"><h3>📟 البيجر</h3><p>#12 أحمد - قيد التجهيز | #15 سارة - جاهز ✅</p><button onclick="alert('تم إرسال واتساب لسارة: طلبك جاهز 🔔')">🔔 نبه العميل</button></div>
+<div class="card"><h3>🛍️ المتجر الإلكتروني</h3><p>رابطك: jazapos.com/store/ghajth - مربوط بالكاشير</p></div>
+<div class="card"><h3>📲 مشتريات واتساب</h3><p>فاتورة شامبو 450 ر.س - بانتظار تأكيد المدير</p><button class="g" onclick="alert('تم اعتماد - دخلت المخزون ✅')">تأكيد ✅</button></div>
+<div class="card"><h3>📊 التقارير + ZATCA</h3><div class="row"><span>مبيعات اليوم</span><b id="today">0 ر.س</b></div><div class="row"><span>الضريبة 15%</span><b id="vat">0 ر.س</b></div></div>
+</div></div>
+<script src="src/app.js"></script></body></html>
