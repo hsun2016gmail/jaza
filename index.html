@@ -14,4 +14,21 @@
 <div class="card"><h3>📲 مشتريات واتساب</h3><p>فاتورة شامبو 450 ر.س - بانتظار تأكيد المدير</p><button class="g" onclick="alert('تم اعتماد - دخلت المخزون ✅')">تأكيد ✅</button></div>
 <div class="card"><h3>📊 التقارير + ZATCA</h3><div class="row"><span>مبيعات اليوم</span><b id="today">0 ر.س</b></div><div class="row"><span>الضريبة 15%</span><b id="vat">0 ر.س</b></div></div>
 </div></div>
-<script src="src/app.js"></script></body></html>
+<script>
+let services=[],cart=[],sales=0;
+function showLogin(){document.getElementById('landing').classList.add('hidden');document.getElementById('login').classList.remove('hidden');}
+function setTheme(c){document.querySelector('header').style.background=c;}
+function login(){let u=document.getElementById('u').value.trim(),p=document.getElementById('p').value.trim();let ok=false,name='',isAdmin=false;
+if(u=='admin'&&p=='3333'){ok=true;name='مالك جازة';isAdmin=true;}
+else if(u=='ghayth'&&p=='7741'){ok=true;name='قصة غيث';services=[{n:'قص شعر',p:40},{n:'ذقن',p:25},{n:'استشوار',p:30},{n:'صبغة',p:80},{n:'بشرة',p:60}];}
+else if(u=='drip_owner'&&p=='3333'){ok=true;name='Drip Cafe';services=[{n:'برجر',p:32},{n:'قهوة',p:18}];}
+else if(u=='khaled'&&p=='9999'){ok=true;name='خالد - مسوّق';isAdmin=true;}
+if(!ok){document.getElementById('err').textContent='اليوزر أو الرقم غلط';return;}
+document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('welcome').textContent='أهلاً - '+name;
+if(isAdmin)document.getElementById('admin').classList.remove('hidden');else{document.getElementById('shop').classList.remove('hidden');document.getElementById('posTitle').textContent='كاشير '+name;render();}}
+function render(){document.getElementById('services').innerHTML=services.map((s,i)=>`<div class="svc" onclick="add(${i})"><b>${s.n}</b><br>${s.p} ر.س</div>`).join('');update();}
+function add(i){cart.push(services[i]);update();}
+function update(){let t=cart.reduce((a,c)=>a+c.p,0);document.getElementById('cart').innerHTML=cart.map(c=>`<div class="row"><span>${c.n}</span><b>${c.p} ر.س</b></div>`).join('')||'السلة فاضية';document.getElementById('total').textContent=t+' ر.س';}
+function checkout(){if(!cart.length)return alert('السلة فاضية');let t=cart.reduce((a,c)=>a+c.p,0);sales+=t;document.getElementById('done').textContent='تم البيع - فاتورة ZATCA: ZATCA-2026-88412';document.getElementById('today').textContent=sales+' ر.س';document.getElementById('vat').textContent=(sales*0.15).toFixed(2)+' ر.س';cart=[];update();}
+function createShop(){let n=document.getElementById('ns_name').value||'محل جديد',u=document.getElementById('ns_user').value||'shop1';document.getElementById('ns_msg').textContent='تم إنشاء '+n+' - يوزر: '+u+' - أرسل له الرابط jazapos.com';}
+</script></body></html>
