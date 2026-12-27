@@ -189,8 +189,15 @@ test("من يلغي: الكاشير فرعه ونفس اليوم، والمال�
   assert.ok((await cancel(U.owner, old.id)).voided_at);
 });
 
-test("يوم العملية بتوقيت الرياض", async () => {
-  const [r] = await admin("select business_day = (created_at at time zone 'Asia/Riyadh')::date ok from sales where id = $1", [X.sale1.id]);
+test("اليوم يبدأ 5 الفجر بتوقيت الرياض", async () => {
+  const dayOf = async (at) =>
+    (await admin("select private.business_day($1, $2::timestamptz)::text d", [X.org, at]))[0].d;
+  assert.equal(await dayOf("2026-01-10 23:30+03"), "2026-01-10");
+  assert.equal(await dayOf("2026-01-11 00:30+03"), "2026-01-10");
+  assert.equal(await dayOf("2026-01-11 04:59+03"), "2026-01-10");
+  assert.equal(await dayOf("2026-01-11 05:00+03"), "2026-01-11");
+  const [r] = await admin(
+    "select business_day = private.business_day(org_id, created_at) ok from sales where id = $1", [X.sale1.id]);
   assert.equal(r.ok, true);
 });
 

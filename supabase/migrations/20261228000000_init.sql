@@ -19,6 +19,8 @@ create table public.organizations (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(btrim(name)) between 1 and 100),
   timezone text not null default 'Asia/Riyadh',
+  -- الصالون يسهر بعد 12، فاليوم يبدأ 5 الفجر: حلاقة الساعة 1 ليلاً تنحسب على اليوم اللي قبله.
+  day_start_hour smallint not null default 5 check (day_start_hour between 0 and 12),
   created_at timestamptz not null default now()
 );
 
@@ -99,7 +101,7 @@ create table public.sales (
   cashier_name text not null,
   payment public.payment_method not null,
   total integer not null check (total > 0),
-  business_day date not null, -- اليوم بتوقيت المنشأة، وعليه تعتمد التقارير
+  business_day date not null, -- يوم العمل (من 5 الفجر)، وعليه تعتمد التقارير
   request_id uuid not null,   -- يمنع تكرار العملية لو انضغط الزر مرتين أو انقطع النت
   created_at timestamptz not null default now(),
   voided_at timestamptz,
@@ -172,6 +174,13 @@ $$;
 create function private.is_owner() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles where user_id = auth.uid() and active and role = 'owner')
+$$;
+
+-- يوم العمل لوقت معيّن حسب توقيت المنشأة وساعة بداية يومها.
+create function private.business_day(p_org uuid, p_at timestamptz) returns date
+language sql stable security definer set search_path = '' as $$
+  select ((p_at at time zone timezone) - make_interval(hours => day_start_hour))::date
+  from public.organizations where id = p_org
 $$;
 
 -- ---------------------------------------------------------------- الصلاحيات (RLS)
@@ -306,9 +315,8 @@ begin
 
   insert into public.sales (org_id, branch_id, branch_name, receipt_no, barber_id, barber_name,
     cashier_id, cashier_name, payment, total, business_day, request_id)
-  select me.org_id, br.id, br.name, br.next_receipt_no, barber.id, barber.name,
-    me.user_id, me.name, p_payment, sum_total, (now() at time zone o.timezone)::date, p_request_id
-  from public.organizations o where o.id = me.org_id
+  values (me.org_id, br.id, br.name, br.next_receipt_no, barber.id, barber.name,
+    me.user_id, me.name, p_payment, sum_total, private.business_day(me.org_id, now()), p_request_id)
   returning * into sale;
 
   insert into public.sale_items (sale_id, service_id, service_name, price, qty)
@@ -329,7 +337,6 @@ language plpgsql security definer set search_path = '' as $$
 declare
   me public.profiles;
   sale public.sales;
-  today date;
 begin
   select * into me from public.profiles where user_id = auth.uid() and active;
   if not found then raise exception 'not_allowed'; end if;
@@ -339,8 +346,7 @@ begin
     raise exception 'sale_not_found';
   end if;
 
-  select (now() at time zone timezone)::date into today from public.organizations where id = me.org_id;
-  if me.role = 'cashier' and sale.business_day <> today then raise exception 'void_day_passed'; end if;
+  if me.role = 'cashier' and sale.business_day <> private.business_day(me.org_id, now()) then raise exception 'void_day_passed'; end if;
   if sale.voided_at is not null then raise exception 'already_voided'; end if;
   if coalesce(length(btrim(p_reason)), 0) not between 3 and 300 then raise exception 'reason_required'; end if;
 
