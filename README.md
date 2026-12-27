@@ -18,6 +18,7 @@ npm run dev
 ```bash
 npm run lint
 npm run typecheck
+npm run test:db    # قاعدة البيانات والصلاحيات، بدون أي تجهيز
 npm run build
 npm run test:e2e   # بعد البناء. أول مرة: npx playwright install chromium
 ```
@@ -25,7 +26,7 @@ npm run test:e2e   # بعد البناء. أول مرة: npx playwright install 
 ## مراحل العمل
 
 - [x] 1. الأساس: مشروع عربي RTL للجوال
-- [ ] 2. قاعدة البيانات وصلاحيات RLS
+- [x] 2. قاعدة البيانات وصلاحيات RLS
 - [ ] 3. الدخول بدور المالك والكاشير
 - [ ] 4. إدارة الفروع والخدمات والأسعار والحلاقين والكاشيرات
 - [ ] 5. شاشة البيع والإيصال
@@ -36,3 +37,17 @@ npm run test:e2e   # بعد البناء. أول مرة: npx playwright install 
 ## ملاحظة
 
 `login.html` ومجلد `src` من النسخة القديمة، ولا يستخدمهما هذا التطبيق.
+
+## قاعدة البيانات
+
+كل الجداول والصلاحيات في `supabase/migrations`. لتجهيز مشروع Supabase **جديد وفارغ**:
+
+1. افتح SQL Editor، والصق محتوى ملف `supabase/migrations/20261228000000_init.sql` وشغّله مرة واحدة.
+2. من Authentication ثم Users أنشئ حساب المالك بالبريد وكلمة مرور.
+3. ارجع إلى SQL Editor وشغّل، بعد تغيير القيم:
+
+```sql
+select private.setup_organization(
+  'البريد', 'اسم الصالون', 'اسم المالك', array['الفرع الأول', 'الفرع الثاني']
+);
+```
