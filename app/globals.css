@@ -1,0 +1,29 @@
+@import "tailwindcss" source(none);
+@source "./";
+
+@theme inline {
+  --font-sans: var(--font-alexandria), Tahoma, sans-serif;
+}
+
+@theme {
+  --color-brand: #ff6b00;
+  /* أغمق من لون الشعار عشان النص الأبيض عليه يكون واضح */
+  --color-action: #c44c00;
+  --color-page: #fff8f2;
+  --color-ink: #241b15;
+  --color-muted: #6b5d54;
+  --color-line: #f0ddd0;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid #0b5cff;
+    outline-offset: 2px;
+  }
+}
