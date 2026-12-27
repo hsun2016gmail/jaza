@@ -1,0 +1,34 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { supabaseEnv } from "@/lib/env";
+
+/** يجدد الجلسة مع كل طلب، ويحوّل غير المسجل لصفحة الدخول. الصلاحيات الفعلية في قاعدة البيانات. */
+export async function proxy(request: NextRequest) {
+  const { url, key } = supabaseEnv();
+  const changes: ((response: NextResponse) => void)[] = [];
+
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll(list, headers) {
+        for (const { name, value } of list) request.cookies.set(name, value);
+        changes.push((response) => {
+          for (const { name, value, options } of list) response.cookies.set(name, value, options);
+          for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+        });
+      },
+    },
+  });
+  const { data } = await supabase.auth.getClaims();
+
+  const response =
+    !data && request.nextUrl.pathname !== "/login"
+      ? NextResponse.redirect(new URL("/login", request.url), 303)
+      : NextResponse.next({ request });
+  for (const apply of changes) apply(response);
+  return response;
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|.*\\.(?:ico|png|svg|webmanifest)$).*)"],
+};

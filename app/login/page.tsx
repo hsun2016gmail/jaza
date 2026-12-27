@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { isSignedIn } from "@/lib/auth";
+import { Logo } from "../logo";
+import { LoginForm } from "./form";
+
+export const metadata: Metadata = { title: "تسجيل الدخول" };
+
+export default async function LoginPage() {
+  if (await isSignedIn()) redirect("/");
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-4 py-10">
+      <div className="flex items-center gap-3">
+        <Logo />
+        <div>
+          <h1 className="text-2xl font-bold">كاشير جازة</h1>
+          <p className="text-muted">سجّل دخولك لتبدأ</p>
+        </div>
+      </div>
+      <LoginForm />
+    </main>
+  );
+}

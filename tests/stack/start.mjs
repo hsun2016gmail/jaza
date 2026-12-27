@@ -1,0 +1,155 @@
+// انظر README.md في نفس المجلد.
+import { execFileSync, spawn } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
+import { chownSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const BIN = process.env.STACK_BIN;
+if (!BIN) throw new Error("STACK_BIN ناقص. انظر tests/stack/README.md");
+const PG = process.env.PG_BIN ?? execFileSync("pg_config", ["--bindir"], { encoding: "utf8" }).trim();
+const [GATEWAY, DB, AUTH, REST] = [54321, 54322, 54323, 54324];
+const KEY = "sb_publishable_local";
+const PASSWORD = "jaza-test-1";
+
+const dir = mkdtempSync(join(tmpdir(), "jaza-stack-"));
+const root = process.getuid() === 0; // PostgreSQL يرفض التشغيل بحساب root
+const user = root ? { uid: +execFileSync("id", ["-u", "postgres"]), gid: +execFileSync("id", ["-g", "postgres"]) } : {};
+if (root) chownSync(dir, user.uid, user.gid);
+
+const children = [];
+let stopping = false;
+function stop(code = 0) {
+  if (stopping) return;
+  stopping = true;
+  for (const c of children.reverse()) c.kill("SIGINT");
+  setTimeout(() => {
+    rmSync(dir, { recursive: true, force: true });
+    process.exit(code);
+  }, 1000);
+}
+process.on("SIGINT", () => stop());
+process.on("SIGTERM", () => stop());
+function run(name, cmd, args, options = {}) {
+  const c = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], ...options });
+  let log = "";
+  for (const s of [c.stdout, c.stderr]) s.on("data", (d) => (log = (log + d).slice(-3000)));
+  c.on("exit", (code) => {
+    if (!stopping) {
+      console.error(`${name} توقف (${code})\n${log}`);
+      stop(1);
+    }
+  });
+  children.push(c);
+}
+async function until(name, check) {
+  for (let i = 0; i < 100; i++) {
+    if (await Promise.resolve().then(check).catch(() => false)) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`${name} ما اشتغل`);
+}
+const sql = (...args) =>
+  execFileSync(join(PG, "psql"), ["-h", "127.0.0.1", "-p", DB, "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+
+try {
+  execFileSync(join(PG, "initdb"), ["-D", join(dir, "db"), "-U", "postgres", "-A", "trust", "-E", "UTF8", "--locale=C"], { ...user, stdio: "ignore" });
+  run("postgres", join(PG, "postgres"), ["-D", join(dir, "db"), "-p", String(DB), "-k", dir, "-h", "127.0.0.1"], user);
+  await until("postgres", () => sql("-c", "select 1") === "1");
+  sql("-c", `
+    create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+    create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator;
+    create role supabase_auth_admin login createrole; alter role supabase_auth_admin set search_path = auth;
+    create schema auth authorization supabase_auth_admin; grant create on database postgres to supabase_auth_admin;
+    grant usage on schema auth, public to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on functions to anon, authenticated, service_role;`);
+
+  // مفتاح توقيع غير متماثل، مثل مشاريع Supabase الجديدة
+  const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const meta = { kid: "local", alg: "ES256", use: "sig" };
+  writeFileSync(join(dir, "jwks.json"), JSON.stringify({ keys: [{ ...publicKey.export({ format: "jwk" }), ...meta }] }));
+
+  run("auth", join(BIN, "auth"), [], {
+    cwd: BIN,
+    env: {
+      PATH: process.env.PATH,
+      PORT: String(AUTH),
+      GOTRUE_API_HOST: "127.0.0.1",
+      GOTRUE_DB_DRIVER: "postgres",
+      GOTRUE_DB_MIGRATIONS_PATH: join(BIN, "migrations"),
+      DATABASE_URL: `postgres://supabase_auth_admin@127.0.0.1:${DB}/postgres?sslmode=disable`,
+      API_EXTERNAL_URL: `http://localhost:${GATEWAY}/auth/v1`,
+      GOTRUE_SITE_URL: "http://localhost:3100",
+      GOTRUE_JWT_SECRET: "local-only-secret-local-only-secret",
+      GOTRUE_JWT_KEYS: JSON.stringify([{ ...privateKey.export({ format: "jwk" }), ...meta, use: undefined, key_ops: ["sign", "verify"] }]),
+      GOTRUE_JWT_AUD: "authenticated",
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: "authenticated",
+      GOTRUE_JWT_EXP: process.env.JWT_EXP ?? "3600",
+      // نفس الوضع الافتراضي في Supabase: طلبان متزامنان ما يقطعون الجلسة
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true",
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10",
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true",
+      GOTRUE_MAILER_AUTOCONFIRM: "true",
+    },
+  });
+  await until("auth", async () => (await fetch(`http://127.0.0.1:${AUTH}/health`)).ok);
+
+  const migrations = fileURLToPath(new URL("../../supabase/migrations/", import.meta.url));
+  for (const f of readdirSync(migrations).sort()) sql("-f", join(migrations, f));
+
+  run("postgrest", join(BIN, "postgrest"), [], {
+    env: {
+      PGRST_DB_URI: `postgres://authenticator@127.0.0.1:${DB}/postgres`,
+      PGRST_DB_SCHEMAS: "public",
+      PGRST_DB_ANON_ROLE: "anon",
+      PGRST_JWT_SECRET: readFileSync(join(dir, "jwks.json"), "utf8"),
+      PGRST_SERVER_HOST: "127.0.0.1",
+      PGRST_SERVER_PORT: String(REST),
+    },
+  });
+  await until("postgrest", async () => (await fetch(`http://127.0.0.1:${REST}/`)).status < 500);
+
+  // بوابة بنفس روابط Supabase: ترفض أي طلب بدون المفتاح العام
+  http
+    .createServer((req, res) => {
+      const m = req.url.match(/^\/(auth|rest)\/v1(\/.*)$/);
+      const open = m && m[2].startsWith("/.well-known/");
+      if (!m || (!open && req.headers.apikey !== KEY)) return res.writeHead(401).end();
+      const headers = { ...req.headers };
+      if (headers.authorization === `Bearer ${KEY}`) delete headers.authorization;
+      const up = http.request({ host: "127.0.0.1", port: m[1] === "auth" ? AUTH : REST, path: m[2], method: req.method, headers }, (r) => {
+        res.writeHead(r.statusCode, r.headers);
+        r.pipe(res);
+      });
+      up.on("error", () => res.writeHead(502).end());
+      req.pipe(up);
+    })
+    .listen(GATEWAY, "127.0.0.1");
+
+  for (const name of ["owner", "cashier1", "cashier2", "stopped", "stranger", "other"]) {
+    const r = await fetch(`http://127.0.0.1:${AUTH}/signup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: `${name}@example.com`, password: PASSWORD }),
+    });
+    if (!r.ok) throw new Error(`إنشاء ${name}: ${r.status} ${await r.text()}`);
+  }
+  sql("-c", `
+    select private.setup_organization('owner@example.com', 'صالون التجربة', 'أبو فهد', array['فرع العليا', 'فرع النرجس']);
+    select private.setup_organization('other@example.com', 'صالون آخر', 'مالك آخر', array['فرعهم']);
+    insert into public.profiles (user_id, org_id, role, branch_id, name, active)
+    select u.id, b.org_id, 'cashier', b.id, v.name, v.active
+    from (values ('cashier1', 'فرع العليا', 'سالم', true), ('cashier2', 'فرع النرجس', 'ماجد', true), ('stopped', 'فرع العليا', 'موقوف', false)) v (login, branch, name, active)
+    join auth.users u on u.email = v.login || '@example.com'
+    join public.branches b on b.name = v.branch;`);
+
+  console.log(`Supabase المحلي جاهز
+SUPABASE_URL=http://localhost:${GATEWAY}
+SUPABASE_PUBLISHABLE_KEY=${KEY}`);
+} catch (e) {
+  console.error(e.stderr?.toString() || e);
+  stop(1);
+}

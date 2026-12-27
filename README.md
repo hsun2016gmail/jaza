@@ -8,6 +8,7 @@
 
 ```bash
 npm install
+cp .env.example .env.local   # ثم عبّي القيمتين من مشروع Supabase
 npm run dev
 ```
 
@@ -20,14 +21,14 @@ npm run lint
 npm run typecheck
 npm run test:db    # قاعدة البيانات والصلاحيات، بدون أي تجهيز
 npm run build
-npm run test:e2e   # بعد البناء. أول مرة: npx playwright install chromium
+npm run test:e2e   # بعد البناء، ويحتاج Supabase المحلي: tests/stack/README.md
 ```
 
 ## مراحل العمل
 
 - [x] 1. الأساس: مشروع عربي RTL للجوال
 - [x] 2. قاعدة البيانات وصلاحيات RLS
-- [ ] 3. الدخول بدور المالك والكاشير
+- [x] 3. الدخول بدور المالك والكاشير
 - [ ] 4. إدارة الفروع والخدمات والأسعار والحلاقين والكاشيرات
 - [ ] 5. شاشة البيع والإيصال
 - [ ] 6. إلغاء العملية بسبب
@@ -51,3 +52,5 @@ select private.setup_organization(
   'البريد', 'اسم الصالون', 'اسم المالك', array['الفرع الأول', 'الفرع الثاني']
 );
 ```
+
+4. من Authentication ثم Sign In / Providers أوقف **Allow new users to sign up**، فما ينشئ أحد حساباً بنفسه.
