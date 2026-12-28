@@ -358,3 +358,157 @@ test("التسجيل الذاتي: من الخادم فقط، بحدود، وي�
   assert.equal(await begin("another"), true);
   assert.equal((await admin("select count(*)::int n from private.signup_attempts"))[0].n, 1);
 });
+
+// ---------------------------------------------------------------- المصاريف والرواتب
+
+const expense = (user, o = {}) =>
+  as(user, "select add_expense($1, $2, $3, $4, $5, $6) id", [
+    o.branch ?? X.b1, o.category ?? "supplies", o.amount ?? 1500, o.note ?? "", o.day ?? X.day, o.key ?? randomUUID(),
+  ]).then((r) => r[0].id);
+const adjust = (o = {}) =>
+  as(o.user ?? U.owner, "select add_adjustment($1, $2, $3, $4, $5, $6) id", [
+    o.barber ?? X.w, o.kind ?? "advance", o.amount ?? 10000, o.note ?? "", o.day ?? "2025-03-10", o.key ?? randomUUID(),
+  ]).then((r) => r[0].id);
+const setPay = (salary, bp, month, user = U.owner, barber = X.w) =>
+  as(user, "select set_pay($1, $2, $3, $4)", [barber, salary, bp, month]);
+const pay = (month, net, user = U.owner) => as(user, "select pay_worker($1, $2, $3) id", [X.w, month, net]).then((r) => r[0].id);
+const report = (month, user = U.owner) => as(user, "select month_report($1) r", [month]).then((r) => r[0].r);
+const worker = async (month) => (await report(month)).workers.find((w) => w.barber_id === X.w);
+/** عملية قديمة بتاريخ محدد، بصلاحية المدير لأن create_sale تسجّل اليوم فقط */
+let oldNo = 500000;
+const oldSale = (day, total, branch = X.b1) =>
+  admin(`insert into sales (org_id, branch_id, branch_name, receipt_no, barber_id, barber_name, cashier_id, cashier_name, payment, total, business_day, request_id)
+    values ($1, $2, 'ف', $3, $4, 'عامل', $5, 'م', 'cash', $6, $7, gen_random_uuid()) returning id`, [X.org, branch, oldNo++, X.w, U.owner, total, day]).then((r) => r[0].id);
+
+test("المصاريف: الكاشير فرعه واليوم فقط، والإلغاء بسبب، ولا كتابة مباشرة", async () => {
+  X.day = await today();
+  const id = await expense(U.cashier1);
+  await assert.rejects(expense(U.cashier1, { branch: X.b2 }), /not_allowed/);
+  await assert.rejects(expense(U.owner, { branch: X.b3 }), /not_allowed/);
+  await assert.rejects(expense(U.stopped), /not_allowed/);
+  await assert.rejects(expense(U.cashier1, { day: "2025-01-01" }), /invalid_day/);
+  await assert.rejects(expense(U.owner, { day: "2999-01-01" }), /invalid_day/);
+  for (const bad of [{ amount: 0 }, { amount: -5 }, { category: "x" }, { category: "other" }]) await assert.rejects(expense(U.owner, bad), /check constraint/);
+
+  const key = randomUUID();
+  const same = await expense(U.cashier1, { key });
+  assert.equal(await expense(U.cashier1, { key }), same); // إعادة محاولة
+  await assert.rejects(expense(U.cashier1, { key, amount: 99 }), /already_saved/);
+
+  const byOwner = await expense(U.owner);
+  const other = await expense(U.owner, { branch: X.b2 });
+  const seen = (await as(U.cashier1, "select id, branch_id from expenses")).map((e) => e.id);
+  assert.ok(seen.includes(id) && !seen.includes(other));
+  assert.equal((await as(U.otherOwner, "select * from expenses")).length, 0);
+
+  const cancelIt = (user, x, reason = "سجلته غلط") => as(user, "select void_expense($1, $2)", [x, reason]);
+  await assert.rejects(cancelIt(U.cashier1, byOwner), /not_allowed/);
+  await assert.rejects(cancelIt(U.cashier2, id), /not_allowed/);
+  await assert.rejects(cancelIt(U.otherOwner, id), /not_allowed/);
+  await assert.rejects(cancelIt(U.cashier1, id, " "), /reason_required/);
+  await cancelIt(U.cashier1, id);
+  await assert.rejects(cancelIt(U.owner, id), /not_allowed/); // مرة وحدة
+  for (const t of ["expenses", "barber_pay", "pay_adjustments", "payroll"]) {
+    await assert.rejects(as(U.owner, `delete from ${t}`), denied, t);
+    await assert.rejects(as(U.owner, `update ${t} set org_id = org_id`), denied, t);
+  }
+});
+
+test("الرواتب: راتب ونسبة وسلف وخصومات، وكل شهر براتبه", async () => {
+  [{ id: X.w }] = await as(U.owner, "insert into barbers (org_id, branch_id, name) values ($1, $2, 'عامل') returning id", [X.org, X.b1]);
+  await setPay(100000, 4000, "2025-03-01"); // 1000 ريال + 40%
+  await oldSale("2025-03-01", 10001);
+  await oldSale("2025-03-31", 20000, X.b2); // باع في الفرع الثاني
+  await oldSale("2025-04-01", 50000);
+  const canceled = await oldSale("2025-03-15", 70000);
+  await cancel(U.owner, canceled);
+  await adjust({ amount: 30000 });
+  await adjust({ kind: "deduction", amount: 5000, note: "تأخير" });
+  await assert.rejects(adjust({ kind: "deduction" }), /check constraint/); // الخصم لازم له سبب
+
+  let w = await worker("2025-03-01");
+  assert.deepEqual([w.sales, w.commission, w.advances, w.deductions, w.net], [30001, 12000, 30000, 5000, 77000]);
+  assert.equal((await worker("2025-02-01"))?.has_terms ?? false, false);
+
+  // تغيير الراتب من أبريل ما يمس مارس
+  await setPay(0, 5000, "2025-04-01");
+  assert.equal((await worker("2025-03-01")).net, 77000);
+  assert.equal((await worker("2025-04-01")).net, 25000);
+
+  // الصرف
+  await assert.rejects(pay("2025-03-01", 77001), /amount_changed/);
+  await assert.rejects(pay((await today()).slice(0, 8) + "01", 0), /month_not_finished/);
+  const id = await pay("2025-03-01", 77000);
+  await assert.rejects(pay("2025-03-01", 77000), /month_paid/);
+  await assert.rejects(adjust(), /month_paid/);
+  await setPay(999900, 0, "2025-03-01"); // الشهر المصروف ثابت
+  await cancel(U.owner, (await admin("select id from sales where barber_id = $1 and total = 20000", [X.w]))[0].id);
+  w = await worker("2025-03-01");
+  assert.deepEqual([w.salary, w.sales, w.net, w.payroll_id], [100000, 30001, 77000, id]);
+
+  // التراجع عن الصرف يرجع الحساب الحي
+  await as(U.owner, "select void_payroll($1, 'انصرف بالغلط')", [id]);
+  w = await worker("2025-03-01");
+  assert.deepEqual([w.salary, w.sales, w.payroll_id], [999900, 10001, null]);
+
+  await setPay(0, 0, "2025-03-01");
+  await assert.rejects(pay("2025-03-01", -35000), /net_negative/);
+});
+
+test("الرواتب والصافي للمالك فقط، وكل منشأة لحالها", async () => {
+  for (const user of [U.cashier1, U.stopped, U.stranger]) {
+    await assert.rejects(report("2025-03-01", user), /not_allowed/);
+    await assert.rejects(setPay(1, 1, "2025-03-01", user), /not_allowed/);
+    await assert.rejects(adjust({ user }), /not_allowed/);
+    await assert.rejects(pay("2025-03-01", 0, user), /not_allowed/);
+    for (const t of ["fixed_costs", "barber_pay", "pay_adjustments", "payroll"])
+      assert.equal((await as(user, `select * from ${t}`)).length, 0, t);
+  }
+  await assert.rejects(setPay(1, 1, "2025-03-01", U.otherOwner), /not_allowed/);
+  await assert.rejects(adjust({ user: U.otherOwner }), /not_allowed/);
+  assert.ok(!(await report("2025-03-01", U.otherOwner)).workers.some((w) => w.barber_id === X.w));
+  assert.equal((await as(U.otherOwner, "select * from barber_pay")).length, 0);
+  for (const f of ["month_report('2025-01-01')", "void_payroll(gen_random_uuid(), 'abc')", `private.wages('${X.org}', '2025-03-01')`])
+    await assert.rejects(as(U.owner, `select ${f}`, [], f.startsWith("private") ? "authenticated" : "anon"), denied, f);
+});
+
+test("الإيجار يتوزع بدون هللة ناقصة، وصافي الشهر صحيح", async () => {
+  const add = (user, branch, amount, months, start) =>
+    as(user, "insert into fixed_costs (org_id, branch_id, name, amount, months, start_month) values ($1, $2, 'إيجار', $3, $4, $5) returning id", [X.org, branch, amount, months, start]);
+  await assert.rejects(add(U.cashier1, X.b1, 1, 1, "2024-01-01"), rls);
+  await assert.rejects(add(U.owner, X.b3, 1, 1, "2024-01-01"), /foreign key/);
+  await assert.rejects(add(U.owner, X.b1, 1, 1, "2024-01-15"), /check constraint/);
+
+  const [{ id }] = await add(U.owner, X.b1, 100000, 12, "2024-05-01"); // 1000 ريال ما تنقسم على 12
+  const fixed = async (m) => (await report(m)).branches.find((b) => b.id === X.b1).fixed;
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += await fixed(new Date(Date.UTC(2024, 4 + i, 1)).toISOString().slice(0, 10));
+  assert.equal(sum, 100000);
+  assert.equal(await fixed("2024-04-01"), 0);
+  assert.equal(await fixed("2025-05-01"), await fixed("2024-05-01")); // سنة جديدة
+
+  await as(U.owner, "update fixed_costs set end_month = '2024-06-01' where id = $1", [id]);
+  assert.ok((await fixed("2024-06-01")) > 0);
+  assert.equal(await fixed("2024-07-01"), 0);
+  await assert.rejects(as(U.owner, "update fixed_costs set amount = 1"), denied);
+
+  // شهر كامل محسوب باليد: مبيعات 200، مصاريف 30 (وملغي)، إيجار 50، راتب 20 + 10% ناقص خصم 5
+  await setPay(2000, 1000, "2023-02-01");
+  await oldSale("2023-02-28", 20000);
+  await expense(U.owner, { amount: 1000, day: "2023-02-01" });
+  await expense(U.owner, { amount: 2000, category: "bills", day: "2023-02-28" });
+  await expense(U.owner, { amount: 9999, day: "2023-03-01" });
+  await as(U.owner, "select void_expense($1, 'سجلته غلط')", [await expense(U.owner, { amount: 7777, day: "2023-02-10" })]);
+  await adjust({ kind: "deduction", amount: 500, note: "تأخير", day: "2023-02-05" });
+  await adjust({ amount: 300, day: "2023-02-05" }); // السلفة ما تغيّر الصافي
+  await add(U.owner, X.b1, 5000, 1, "2023-02-01");
+  const b = (await report("2023-02-15")).branches.find((x) => x.id === X.b1);
+  assert.deepEqual([b.sales, b.expenses, b.fixed, b.wages], [20000, { supplies: 1000, bills: 2000 }, 5000, 2000 + 2000 - 500]);
+});
+
+test("ملف الحسابات آمن لو تشغّل مرتين", async () => {
+  const before = await report("2023-02-01");
+  await db.exec(read("../../supabase/migrations/20261228300000_accounts.sql"));
+  assert.deepEqual(await report("2023-02-01"), before);
+  assert.equal((await as(U.cashier1, "select * from payroll")).length, 0);
+});

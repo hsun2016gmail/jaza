@@ -121,15 +121,17 @@ export async function saveBarber(id: string | null, _: FormState, form: FormData
 
   const db = await createClient();
   const current = id
-    ? (await db.from("barbers").select("branch_id").eq("id", id).maybeSingle()).data?.branch_id
+    ? (await db.from("barbers").select("*").eq("id", id).maybeSingle()).data
     : undefined;
-  const branch_id = await branchOf(form, current);
+  const branch_id = await branchOf(form, current?.branch_id);
   if (!branch_id) return fail("اختر الفرع");
+  // نكتب العمود فقط لو تغيّر، فيشتغل الحفظ حتى قبل ملف الحسابات
+  const sells = form.has("sells") === (current?.sells !== false) ? {} : { sells: form.has("sells") };
 
   const error = problem(
     id
-      ? await db.from("barbers").update({ name: named.name, branch_id, active: form.has("active") }).eq("id", id).select("id")
-      : await db.from("barbers").insert({ org_id: me.org.id, name: named.name, branch_id }).select("id"),
+      ? await db.from("barbers").update({ name: named.name, branch_id, active: form.has("active"), ...sells }).eq("id", id).select("id")
+      : await db.from("barbers").insert({ org_id: me.org.id, name: named.name, branch_id, ...(form.has("sells") ? {} : { sells: false }) }).select("id"),
   );
   if (error) return fail(error);
   redirect("/manage/barbers");

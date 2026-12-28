@@ -16,7 +16,7 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
     requireMe(),
     db.from("branches").select("id, name").eq("active", true).order("name"),
     db.from("services").select("id, name, price, own:branch_service_prices(branch_id, price)").eq("active", true).order("name"),
-    db.from("barbers").select("id, name, branch_id").eq("active", true).order("name"),
+    db.from("barbers").select("*").eq("active", true).order("name"),
   ]);
   if (sellingStopped(me.org)) return <Notice>ما تقدر تسجّل عمليات جديدة حالياً.</Notice>;
   const error = found.error ?? services.error ?? barbers.error;
@@ -43,7 +43,9 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
     );
   }
 
-  const team = barbers.data!.filter((b) => b.branch_id === branch.id);
+  const team = barbers.data!
+    .filter((b) => b.branch_id === branch.id && b.sells !== false)
+    .map((b) => ({ id: b.id as string, name: b.name as string }));
   const priced = services.data!.map((s) => ({
     id: s.id,
     name: s.name,

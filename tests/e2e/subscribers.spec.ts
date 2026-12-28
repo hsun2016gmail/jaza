@@ -13,6 +13,7 @@ test("صالون جديد بتجربة 14 يوماً، ثم الإيقاف وا�
   const [name, email] = [`صالون ${id}`, `${id}@example.com`];
   await enter(page, "owner");
   expect(await fits(page)).toBe(true); // خمس تبويبات على 360
+  await page.getByRole("link", { name: "الإدارة" }).click();
   await page.getByRole("link", { name: "المشتركون" }).click();
   await page.getByRole("link", { name: "أضف صالوناً" }).click();
   await page.getByLabel("اسم الصالون").fill(name);
@@ -33,6 +34,8 @@ test("صالون جديد بتجربة 14 يوماً، ثم الإيقاف وا�
   const theirs = await (await browser.newContext({ viewport: { width: 360, height: 740 } })).newPage();
   await enter(theirs, email, "first-pass-1");
   await expect(theirs.getByText("تجربة مجانية، آخر يوم:")).toBeVisible();
+  await theirs.goto("/manage/services");
+  await expect(theirs.getByRole("link", { name: "العمال" })).toBeVisible();
   await expect(theirs.getByRole("link", { name: "المشتركون" })).toHaveCount(0);
   await theirs.goto("/subscribers");
   await expect(theirs).toHaveURL("/sell");
@@ -48,7 +51,7 @@ test("صالون جديد بتجربة 14 يوماً، ثم الإيقاف وا�
   await theirs.getByLabel("السعر الأساسي بالريال").fill("30");
   await save(theirs);
   await theirs.goto("/manage/barbers/new");
-  await theirs.getByLabel("اسم الحلاق").fill("نواف");
+  await theirs.getByLabel("اسم العامل").fill("نواف");
   await theirs.getByLabel("الفرع", { exact: true }).selectOption({ label: "الرئيسي" });
   await save(theirs);
   await expect(theirs.getByText("نواف")).toBeVisible();

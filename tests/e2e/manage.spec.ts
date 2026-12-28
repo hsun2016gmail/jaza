@@ -70,10 +70,10 @@ test("خدمة بسعر أساسي وسعر مختلف لفرع، ثم الرج�
 test("المالك يضيف حلاقاً ويوقفه", async ({ page }) => {
   await owner(page);
   const name = unique("حلاق");
-  await add(page, "barbers", { "اسم الحلاق": name });
+  await add(page, "barbers", { "اسم العامل": name });
   await expect(page.getByText("اختر الفرع", { exact: true }).last()).toBeVisible();
   await expect(page).toHaveURL("/manage/barbers/new");
-  await add(page, "barbers", { "اسم الحلاق": name }, "فرعهم");
+  await add(page, "barbers", { "اسم العامل": name }, "فرعهم");
   await expect(row(page, name)).toContainText("فرعهم");
   await row(page, name).click();
   await page.getByLabel("مفعّل").uncheck();

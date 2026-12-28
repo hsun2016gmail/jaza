@@ -25,6 +25,34 @@ export function Field({
   );
 }
 
+export function Select({
+  label,
+  hint,
+  options,
+  ...select
+}: { label: string; hint?: string; options: (readonly [string, string])[] } & React.ComponentProps<"select">) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
+      <select {...select} id={id} aria-describedby={hint && `${id}-hint`} className={control}>
+        {options.map(([value, name]) => (
+          <option key={value} value={value}>
+            {name}
+          </option>
+        ))}
+      </select>
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-sm text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export type Branch = { id: string; name: string; active: boolean };
 
 export function BranchSelect({ branches, value }: { branches: Branch[]; value?: string }) {
@@ -58,6 +86,19 @@ export function BranchSelect({ branches, value }: { branches: Branch[]; value?: 
         ))}
       </select>
     </div>
+  );
+}
+
+/** عامل ما يحلق، مثل النظافة: له راتب وما يظهر في البيع. */
+export function SellsBox({ sells }: { sells: boolean }) {
+  return (
+    <label className="flex min-h-11 items-start gap-3 font-medium">
+      <input type="checkbox" name="sells" defaultChecked={sells} className="mt-1 size-5 accent-action" />
+      <span>
+        يظهر في شاشة البيع
+        <span className="block text-sm font-normal text-muted">شيل العلامة لعامل ما يحلق، مثل النظافة.</span>
+      </span>
+    </label>
   );
 }
 

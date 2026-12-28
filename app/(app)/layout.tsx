@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isPlatformAdmin, requireMe } from "@/lib/auth";
+import { requireMe } from "@/lib/auth";
 import { formatDay } from "@/lib/day";
 import { sellingStopped, STOPPED } from "@/lib/subscription";
 import { SUPPORT_WHATSAPP } from "@/lib/contact";
@@ -9,7 +9,7 @@ import { LogoutButton } from "../logout-button";
 import { Nav } from "./nav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [me, admin] = await Promise.all([requireMe(), isPlatformAdmin()]);
+  const me = await requireMe();
   return (
     <>
       <header className="border-b border-line bg-white print:hidden">
@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
           <LogoutButton />
         </div>
-        <Nav owner={me.role === "owner"} admin={admin} />
+        <Nav owner={me.role === "owner"} />
       </header>
       {sellingStopped(me.org) ? (
         <div role="status" className="bg-red-700 px-4 py-3 text-center font-medium text-white print:hidden">

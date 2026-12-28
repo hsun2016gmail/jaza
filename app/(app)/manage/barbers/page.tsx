@@ -5,11 +5,11 @@ export default async function BarbersPage() {
   const barbers = await getBarbers();
   return (
     <List
-      title="الحلاقون"
+      title="العمال"
       href="/manage/barbers"
-      add="أضف حلاق"
-      empty="أضف حلاقين كل فرع عشان تنسجل المبيعات بأسمائهم."
-      rows={barbers.map((b) => ({ id: b.id, title: b.name, note: b.branch.name, active: b.active }))}
+      add="أضف عاملاً"
+      empty="أضف حلاقين كل فرع عشان تنسجل المبيعات بأسمائهم، وأي عامل له راتب."
+      rows={barbers.map((b) => ({ id: b.id, title: b.name, note: b.sells === false ? `${b.branch.name}، ما يظهر في البيع` : b.branch.name, active: b.active }))}
     />
   );
 }

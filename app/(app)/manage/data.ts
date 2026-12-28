@@ -26,13 +26,13 @@ export type Service = {
   active: boolean;
   prices: { branch_id: string; price: number }[];
 };
-export type Barber = { id: string; name: string; active: boolean; branch: { id: string; name: string } };
-export type Cashier = Barber;
+export type Barber = { sells?: boolean; id: string; name: string; active: boolean; branch: { id: string; name: string } };
+export type Cashier = Omit<Barber, "sells">;
 
 export const getBranches = () => read<Branch>("branches", "id, name, active");
 export const getServices = () =>
   read<Service>("services", "id, name, price, active, prices:branch_service_prices(branch_id, price)");
-export const getBarbers = () => read<Barber>("barbers", "id, name, active, branch:branches(id, name)");
+export const getBarbers = () => read<Barber>("barbers", "*, branch:branches(id, name)");
 export async function getCashiers() {
   const db = await createClient();
   const [result] = await Promise.all([
