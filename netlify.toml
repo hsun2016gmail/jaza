@@ -4,3 +4,7 @@
 
 [build.environment]
   NODE_VERSION = "22"
+
+# بدونها ينشر Netlify الملفات كموقع ثابت وتعطي كل الصفحات 404
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
