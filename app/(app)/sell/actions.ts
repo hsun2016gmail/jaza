@@ -1,9 +1,11 @@
 "use server";
 
 import { requireMe } from "@/lib/auth";
+import { STOPPED } from "@/lib/subscription";
 import { createClient } from "@/lib/supabase";
 
 const MESSAGES: Record<string, string> = {
+  subscription_ended: STOPPED,
   price_changed: "تغيّر السعر الآن. راجع الإجمالي الجديد ثم أتمم البيع",
   barber_unavailable: "هذا الحلاق لم يعد متاحاً في الفرع. اختر غيره",
   service_unavailable: "فيه خدمة لم تعد متاحة. راجع الخدمات",

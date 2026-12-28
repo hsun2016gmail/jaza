@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { requireMe } from "@/lib/auth";
+import { isPlatformAdmin, requireMe } from "@/lib/auth";
+import { formatDay } from "@/lib/day";
+import { sellingStopped, STOPPED } from "@/lib/subscription";
 import { Logo } from "../logo";
 import { LogoutButton } from "../logout-button";
 import { Nav } from "./nav";
@@ -21,8 +23,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
           <LogoutButton />
         </div>
-        <Nav owner={me.role === "owner"} />
+        <Nav owner={me.role === "owner"} admin={await isPlatformAdmin()} />
       </header>
+      {sellingStopped(me.org) ? (
+        <p role="status" className="bg-red-700 px-4 py-3 text-center font-medium text-white print:hidden">
+          {STOPPED}
+        </p>
+      ) : (
+        me.role === "owner" &&
+        me.org.trial_last_day && (
+          <p role="status" className="border-b border-line bg-white px-4 py-2 text-center text-sm print:hidden">
+            تجربة مجانية، آخر يوم: {formatDay(me.org.trial_last_day)}
+          </p>
+        )
+      )}
       <main className="mx-auto max-w-5xl px-4 py-5 print:p-0">{children}</main>
     </>
   );

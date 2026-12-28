@@ -238,3 +238,87 @@ test("إيقاف الكاشير يقطع وصوله فوراً، وتغيير ا
   const [s] = await as(U.owner, "select barber_name from sales where id = $1", [X.sale2.id]);
   assert.equal(s.barber_name, "حلاق 2");
 });
+
+// ---------------------------------------------------------------- المشتركون
+
+const today = async () => (await admin("select private.business_day($1, now())::text d", [X.org]))[0].d;
+const newUser = async (email) => (await admin("insert into auth.users (email) values ($1) returning id", [email]))[0].id;
+const setSub = (user, org, day, off = false) => as(user, "select set_subscriber($1, $2, $3)", [org, day, off]);
+
+test("إدارة المشتركين لمدير النظام فقط", async () => {
+  const u = await newUser("t1@example.com");
+  for (const who of [U.owner, U.otherOwner, U.cashier1, U.stranger, null]) {
+    assert.equal((await as(who, "select is_platform_admin() a"))[0].a, false);
+    await assert.rejects(as(who, "select * from list_subscribers()"), /not_allowed/);
+    await assert.rejects(as(who, "select add_subscriber($1, 'ص', 'م', array['ف'], 14)", [u]), /not_allowed/);
+    await assert.rejects(setSub(who, X.org2, null), /not_allowed/);
+  }
+  for (const role of ["anon", "service_role"])
+    await assert.rejects(as(U.owner, "select * from list_subscribers()", [], role), denied);
+  await assert.rejects(as(U.owner, "insert into private.platform_admins values ($1)", [U.owner]), denied);
+  await assert.rejects(as(U.otherOwner, "update organizations set trial_last_day = null"), denied);
+  await assert.rejects(as(U.otherOwner, "update organizations set suspended = false"), denied);
+});
+
+test("المدير يضيف صالوناً، والتجربة 14 يوماً، وما يشوف مبيعات غيره", async () => {
+  await admin("insert into private.platform_admins values ($1)", [U.owner]);
+  const u = await newUser("t2@example.com");
+  const [{ id }] = await as(U.owner, "select add_subscriber($1, 'صالون التجربة', 'سعد', array['أ', 'ب'], 14) id", [u]);
+  const list = await as(U.owner, "select *, trial_last_day - today as left from list_subscribers()");
+  const s = list.find((x) => x.id === id);
+  assert.deepEqual([s.name, s.owner_name, s.owner_email, s.branches, s.left, s.suspended], ["صالون التجربة", "سعد", "t2@example.com", 2, 14, false]);
+  assert.ok(!list.some((x) => x.id === X.org), "صالون المدير ما يظهر");
+  assert.deepEqual(new Set((await as(U.owner, "select org_id from sales")).map((r) => r.org_id)), new Set([X.org]));
+  assert.deepEqual((await as(U.owner, "select id from organizations")).map((r) => r.id), [X.org]);
+  assert.deepEqual((await as(u, "select name from organizations")).map((r) => r.name), ["صالون التجربة"]);
+  assert.equal((await as(u, "select id from sales")).length, 0);
+
+  // حساب مربوط بصالون ما ينتقل لصالون ثاني، وما يبقى صالون ناقص
+  const before = (await admin("select count(*)::int n from organizations"))[0].n;
+  await assert.rejects(as(U.owner, "select add_subscriber($1, 'ص', 'م', array['ف'], 14)", [U.otherOwner]), /profiles_pkey/);
+  for (const [branches, days] of [[[], 14], [["ف"], 0], [["ف"], 366], [["ف"], null]])
+    await assert.rejects(as(U.owner, "select add_subscriber($1, 'ص', 'م', $2, $3)", [await newUser(randomUUID()), branches, days]), /invalid_subscriber/);
+  assert.equal((await admin("select count(*)::int n from organizations"))[0].n, before);
+});
+
+test("البيع يتوقف بعد آخر يوم أو مع الإيقاف، والقراءة والإلغاء يبقون", async () => {
+  const theirs = (key) => sell(U.otherOwner, { branch: X.b3, barber: X.barber3, items: [{ service_id: X.foreign, qty: 1 }], total: 1000, key });
+  const day = await today();
+  await setSub(U.owner, X.org2, day);
+  const key = randomUUID();
+  const sale = await theirs(key); // آخر يوم مسموح
+  const next = (await admin("select next_receipt_no n from branches where id = $1", [X.b3]))[0].n;
+
+  await admin("update organizations set trial_last_day = $2::date - 1 where id = $1", [X.org2, day]);
+  await assert.rejects(theirs(), /subscription_ended/);
+  assert.equal((await theirs(key)).id, sale.id); // إعادة محاولة لعملية محفوظة
+  assert.ok((await as(U.otherOwner, "select id from sales")).length >= 2);
+  assert.ok((await cancel(U.otherOwner, sale.id)).voided_at);
+  assert.equal((await admin("select next_receipt_no n from branches where id = $1", [X.b3]))[0].n, next);
+
+  await setSub(U.owner, X.org2, null);
+  await theirs();
+  await setSub(U.owner, X.org2, null, true);
+  await assert.rejects(theirs(), /subscription_ended/);
+  await setSub(U.owner, X.org2, null);
+  await sell(U.cashier1); // صالون المدير ما يتأثر
+  await assert.rejects(setSub(U.owner, X.org, day, true), /subscriber_not_found/);
+});
+
+test("ملف المشتركين: إعادة تشغيله آمنة، وأول مدير هو المالك الوحيد", async () => {
+  const [first, second] = readdirSync(new URL("../../supabase/migrations/", import.meta.url)).sort().map((f) => read(`../../supabase/migrations/${f}`));
+  await db.exec(second); // فيه أكثر من صالون: ما ينضاف مدير جديد
+  assert.deepEqual((await admin("select user_id from private.platform_admins")).map((r) => r.user_id), [U.owner]);
+
+  const real = new PGlite(); // نفس وضع المشروع الحقيقي: صالون واحد ثم الملف الثاني
+  await real.exec(read("./supabase-shim.sql") + first);
+  await real.exec("insert into auth.users (email) values ('me@example.com'), ('new@example.com')");
+  await real.exec("select private.setup_organization('me@example.com', 'ص', 'م', array['1', '2'])");
+  await real.exec(second);
+  const admins = async () => (await real.query("select u.email from private.platform_admins a join auth.users u on u.id = a.user_id")).rows.map((r) => r.email);
+  assert.deepEqual(await admins(), ["me@example.com"]);
+  await real.exec("select private.setup_organization('new@example.com', 'ص2', 'م', array['1'])");
+  await real.exec(second);
+  assert.deepEqual(await admins(), ["me@example.com"]);
+  await real.close();
+});

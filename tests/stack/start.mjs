@@ -147,6 +147,7 @@ try {
   sql("-c", `
     select private.setup_organization('owner@example.com', 'صالون التجربة', 'أبو فهد', array['فرع العليا', 'فرع النرجس']);
     select private.setup_organization('other@example.com', 'صالون آخر', 'مالك آخر', array['فرعهم']);
+    insert into private.platform_admins select id from auth.users where email = 'owner@example.com';
     insert into public.profiles (user_id, org_id, role, branch_id, name, active)
     select u.id, b.org_id, 'cashier', b.id, v.name, v.active
     from (values ('cashier1', 'فرع العليا', 'سالم', true), ('cashier2', 'فرع النرجس', 'ماجد', true), ('stopped', 'فرع العليا', 'موقوف', false)) v (login, branch, name, active)

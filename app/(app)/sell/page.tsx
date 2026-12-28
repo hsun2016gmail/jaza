@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireMe } from "@/lib/auth";
 import { createClient } from "@/lib/supabase";
+import { sellingStopped } from "@/lib/subscription";
 import { SaleForm } from "./form";
 
 export const metadata: Metadata = { title: "البيع" };
 
 export default async function SellPage({ searchParams }: PageProps<"/sell">) {
   const me = await requireMe();
+  if (sellingStopped(me.org)) return <Notice>ما تقدر تسجّل عمليات جديدة حالياً.</Notice>;
   const { branch: wanted } = await searchParams;
   const db = await createClient();
 

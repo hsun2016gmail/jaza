@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createAdminClient } from "@/lib/admin";
+import { createAdminClient, createLogin, deleteLogin, NO_SECRET, WEAK } from "@/lib/admin";
 import { requireOwner } from "@/lib/auth";
 import { parsePrice } from "@/lib/money";
 import { createClient } from "@/lib/supabase";
@@ -135,38 +135,22 @@ export async function saveBarber(id: string | null, _: FormState, form: FormData
   redirect("/manage/barbers");
 }
 
-const NO_SECRET = "إدارة حسابات الدخول غير مجهزة: المفتاح السري ناقص على الخادم";
-const WEAK = "كلمة المرور لازم 8 أحرف أو أكثر";
-
 export async function addCashier(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireOwner();
   const named = nameOf(form);
   if (named.error !== undefined) return fail(named.error);
-  const email = text(form, "email").toLowerCase();
-  const password = String(form.get("password") ?? "");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("اكتب بريداً صحيحاً");
-  if (password.length < 8) return fail(WEAK);
   const branch_id = await branchOf(form);
   if (!branch_id) return fail("اختر الفرع");
 
-  const admin = createAdminClient();
-  if (!admin) return fail(NO_SECRET);
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error) {
-    if (error.code === "email_exists") return fail("هذا البريد مستخدم لحساب ثاني");
-    if (error.code === "email_address_invalid" || error.code === "validation_failed")
-      return fail("اكتب بريداً صحيحاً");
-    if (error.code === "weak_password") return fail("كلمة المرور ضعيفة، اختر أقوى منها");
-    console.error("create cashier failed", error.code, error.status);
-    return fail("ما انضاف الكاشير. حاول مرة ثانية");
-  }
+  const login = await createLogin(text(form, "email"), String(form.get("password") ?? ""));
+  if ("error" in login) return login;
 
-  const profile = await admin
+  const profile = await createAdminClient()!
     .from("profiles")
-    .insert({ user_id: data.user.id, org_id: me.org.id, role: "cashier", branch_id, name: named.name });
+    .insert({ user_id: login.id, org_id: me.org.id, role: "cashier", branch_id, name: named.name });
   if (profile.error) {
     console.error("cashier profile failed", profile.error.code, profile.error.message);
-    await admin.auth.admin.deleteUser(data.user.id); // ما نترك حساباً بدون فرع
+    await deleteLogin(login.id); // ما نترك حساباً بدون فرع
     return fail("ما انضاف الكاشير. حاول مرة ثانية");
   }
   redirect("/manage/cashiers");
