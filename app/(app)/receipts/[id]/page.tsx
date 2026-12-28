@@ -1,0 +1,101 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireMe } from "@/lib/auth";
+import { formatPrice } from "@/lib/money";
+import { PAYMENTS, formatTime, type Sale } from "@/lib/sales";
+import { createClient } from "@/lib/supabase";
+import { PrintButton } from "./print-button";
+
+export const metadata: Metadata = { title: "إيصال" };
+
+type Receipt = Sale & { items: { service_name: string; price: number; qty: number }[] };
+
+export default async function ReceiptPage({ params, searchParams }: PageProps<"/receipts/[id]">) {
+  const [{ id }, query, me] = await Promise.all([params, searchParams, requireMe()]);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const db = await createClient();
+  const { data, error } = await db
+    .from("sales")
+    .select("*, items:sale_items(service_name, price, qty)")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`تعذر قراءة الإيصال: ${error.message}`);
+  if (!data) notFound(); // غير موجود، أو من فرع ما يحق للمستخدم يشوفه
+  const sale = data as Receipt;
+  const time = formatTime(sale.created_at, me.org.timezone);
+
+  const text = [
+    me.org.name,
+    `إيصال رقم ${sale.receipt_no}، ${sale.branch_name}`,
+    ...(sale.voided_at ? ["عملية ملغاة"] : []),
+    time,
+    "",
+    ...sale.items.map((i) => `${i.service_name} × ${i.qty}: ${formatPrice(i.price * i.qty)}`),
+    "",
+    `الإجمالي: ${formatPrice(sale.total)}`,
+    `الدفع: ${PAYMENTS[sale.payment]}`,
+    `الحلاق: ${sale.barber_name}`,
+  ].join("\n");
+
+  return (
+    <div className="mx-auto max-w-md">
+      {query.new && (
+        <p role="status" className="mb-4 rounded-2xl bg-green-800 p-4 text-center font-bold text-white print:hidden">
+          تم تسجيل العملية
+        </p>
+      )}
+      <article className="rounded-2xl border border-line bg-white p-5 print:rounded-none print:border-0 print:p-0">
+        <h1 className="text-center text-xl font-bold">{me.org.name}</h1>
+        <p className="text-center text-muted">{sale.branch_name}</p>
+        <p className="mt-3 text-center font-medium">إيصال رقم {sale.receipt_no}</p>
+        <p className="text-center text-sm text-muted">{time}</p>
+        {sale.voided_at && (
+          <p className="mt-3 rounded-xl border border-red-700 p-3 text-center font-medium text-red-700">
+            عملية ملغاة. السبب: {sale.void_reason}
+          </p>
+        )}
+        <dl className="mt-4 border-y border-line py-2">
+          {sale.items.map((i) => (
+            <Line key={i.service_name} label={`${i.service_name} × ${i.qty}`} value={formatPrice(i.price * i.qty)} />
+          ))}
+        </dl>
+        <dl className="py-2">
+          <div className="text-xl font-bold">
+            <Line label="الإجمالي" value={formatPrice(sale.total)} />
+          </div>
+          <Line label="الدفع" value={PAYMENTS[sale.payment]} />
+          <Line label="الحلاق" value={sale.barber_name} />
+          <Line label="الكاشير" value={sale.cashier_name} />
+        </dl>
+        <p className="mt-2 text-center text-sm text-muted">هذا إيصال وليس فاتورة ضريبية</p>
+      </article>
+      <div className="mt-4 grid grid-cols-2 gap-2 print:hidden">
+        <Link
+          href={`/sell?branch=${sale.branch_id}`}
+          className="col-span-2 grid min-h-13 place-items-center rounded-xl bg-action font-bold text-white"
+        >
+          عملية جديدة
+        </Link>
+        <PrintButton />
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="grid min-h-12 place-items-center rounded-xl border border-line bg-white font-medium text-action"
+        >
+          إرسال بالواتساب
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4 py-1">
+      <dt className="min-w-0 break-words">{label}</dt>
+      <dd className="shrink-0 font-medium">{value}</dd>
+    </div>
+  );
+}

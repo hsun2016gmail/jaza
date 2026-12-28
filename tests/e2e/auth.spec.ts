@@ -12,7 +12,7 @@ test("غير المسجل يتحول لصفحة الدخول، وهي عربية
 test("المالك يشوف كل فروعه، ولا يشوف فروع غيره", async ({ page }) => {
   await login(page, "owner");
   await expect(page.getByText("أبو فهد، المالك")).toBeVisible();
-  await expect(page.getByRole("list", { name: "الفروع" }).getByRole("listitem")).toHaveText(["فرع العليا", "فرع النرجس"]);
+  await expect(page.getByRole("navigation", { name: "اختر الفرع" }).getByRole("link")).toHaveText(["فرع العليا", "فرع النرجس"].sort());
   expect(await fits(page)).toBe(true);
 });
 
@@ -23,7 +23,8 @@ for (const [name, title, branch] of [
   test(`${name} يدخل على فرعه فقط`, async ({ page }) => {
     await login(page, name);
     await expect(page.getByText(title)).toBeVisible();
-    await expect(page.getByRole("list", { name: "الفروع" }).getByRole("listitem")).toHaveText([branch]);
+    await expect(page.getByRole("heading", { name: `عملية جديدة في ${branch}` })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "اختر الفرع" })).toHaveCount(0);
   });
 }
 
@@ -52,7 +53,7 @@ test("الدخول يبقى بعد التحديث، والخروج ينهيه", 
   await page.reload();
   await expect(page.getByText("سالم، كاشير")).toBeVisible();
   await page.goto("/login");
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/sell");
   await page.getByRole("button", { name: "خروج" }).click();
   await expect(page).toHaveURL("/login");
   await page.goto("/");

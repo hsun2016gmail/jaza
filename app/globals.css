@@ -27,3 +27,12 @@
     outline-offset: 2px;
   }
 }
+
+@media print {
+  @page {
+    margin: 6mm;
+  }
+  body {
+    background: #fff;
+  }
+}

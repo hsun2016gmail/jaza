@@ -1,0 +1,75 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireMe } from "@/lib/auth";
+import { createClient } from "@/lib/supabase";
+import { SaleForm } from "./form";
+
+export const metadata: Metadata = { title: "البيع" };
+
+export default async function SellPage({ searchParams }: PageProps<"/sell">) {
+  const me = await requireMe();
+  const { branch: wanted } = await searchParams;
+  const db = await createClient();
+
+  // قاعدة البيانات ترجع للكاشير فرعه فقط
+  const found = await db.from("branches").select("id, name").eq("active", true).order("name");
+  if (found.error) throw new Error(`تعذر قراءة الفروع: ${found.error.message}`);
+  const branches = found.data;
+  const branch = branches.find((b) => b.id === wanted) ?? branches[0];
+  if (!branch) {
+    return (
+      <Notice>
+        {me.role === "owner" ? "ما فيه فرع مفعّل. أضف فرعاً من الإدارة." : "فرعك موقوف حالياً. تواصل مع المالك."}
+      </Notice>
+    );
+  }
+
+  const [services, barbers] = await Promise.all([
+    db
+      .from("services")
+      .select("id, name, price, own:branch_service_prices(price)")
+      .eq("active", true)
+      .eq("own.branch_id", branch.id)
+      .order("name"),
+    db.from("barbers").select("id, name").eq("active", true).eq("branch_id", branch.id).order("name"),
+  ]);
+  const error = services.error ?? barbers.error;
+  if (error) throw new Error(`تعذر قراءة الخدمات: ${error.message}`);
+
+  return (
+    <>
+      {branches.length > 1 && (
+        <nav aria-label="اختر الفرع" className="mb-5 flex flex-wrap gap-2">
+          {branches.map((b) => (
+            <Link
+              key={b.id}
+              href={`/sell?branch=${b.id}`}
+              aria-current={b.id === branch.id ? "true" : undefined}
+              className="grid min-h-11 place-items-center rounded-xl border border-line bg-white px-4 font-medium aria-[current]:border-action aria-[current]:bg-action aria-[current]:text-white"
+            >
+              {b.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <h1 className="text-xl font-bold">عملية جديدة في {branch.name}</h1>
+      {services.data!.length === 0 || barbers.data!.length === 0 ? (
+        <Notice>
+          {services.data!.length === 0 ? "ما فيه خدمات مضافة." : "ما فيه حلاق مضاف لهذا الفرع."}{" "}
+          {me.role === "owner" ? "أضفها من الإدارة ثم ارجع للبيع." : "اطلب من المالك إضافتها."}
+        </Notice>
+      ) : (
+        <SaleForm
+          key={branch.id}
+          branchId={branch.id}
+          services={services.data!.map((s) => ({ id: s.id, name: s.name, price: s.own[0]?.price ?? s.price }))}
+          barbers={barbers.data!}
+        />
+      )}
+    </>
+  );
+}
+
+function Notice({ children }: { children: React.ReactNode }) {
+  return <p className="mt-4 rounded-2xl border border-line bg-white p-4 leading-7">{children}</p>;
+}

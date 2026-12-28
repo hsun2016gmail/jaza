@@ -120,10 +120,10 @@ test("كاشير جديد يدخل بحسابه، وتغيير كلمة المر
 test("الكاشير ما يفتح شاشات الإدارة", async ({ page }) => {
   await login(page, "cashier1");
   await signedIn(page);
-  await expect(page.getByRole("heading", { name: "الإدارة" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "الإدارة" })).toHaveCount(0);
   for (const path of ["services", "services/new", "barbers", "cashiers", "cashiers/new", "branches", "branches/new"]) {
     await page.goto(`/manage/${path}`);
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/sell");
   }
 });
 
@@ -142,8 +142,8 @@ test("المالك ما يفتح سجلات منشأة ثانية، والشاش
     await other.goto(path);
     await expect(other.getByRole("heading", { name: "الصفحة غير موجودة" })).toBeVisible();
   }
-  for (const path of ["", "services", "services/new", "barbers/new", "cashiers/new", "branches"]) {
-    await other.goto(path && `/manage/${path}`);
+  for (const path of ["services", "services/new", "barbers/new", "cashiers/new", "branches"]) {
+    await other.goto(`/manage/${path}`);
     await signedIn(other);
     expect(await fits(other), path).toBe(true);
   }
@@ -164,7 +164,7 @@ test("أمر إدارة مرسل من جلسة كاشير ما يغيّر شيئ
   await context.clearCookies();
   await context.addCookies(await attacker.cookies());
   await save(page);
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/sell");
   const check = await (await browser.newContext()).newPage();
   await login(check, "owner");
   await signedIn(check);

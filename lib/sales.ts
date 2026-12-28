@@ -1,0 +1,23 @@
+export const PAYMENTS = { cash: "كاش", card: "شبكة", transfer: "تحويل" } as const;
+export type Payment = keyof typeof PAYMENTS;
+
+export type Sale = {
+  id: string;
+  branch_id: string;
+  branch_name: string;
+  receipt_no: number;
+  barber_name: string;
+  cashier_name: string;
+  payment: Payment;
+  total: number;
+  created_at: string;
+  voided_at: string | null;
+  void_reason: string | null;
+};
+
+export const formatTime = (iso: string, timeZone: string) =>
+  new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", {
+    timeZone,
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(iso));

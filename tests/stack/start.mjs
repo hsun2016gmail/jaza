@@ -150,6 +150,15 @@ try {
     select u.id, b.org_id, 'cashier', b.id, v.name, v.active
     from (values ('cashier1', 'فرع العليا', 'سالم', true), ('cashier2', 'فرع النرجس', 'ماجد', true), ('stopped', 'فرع العليا', 'موقوف', false)) v (login, branch, name, active)
     join auth.users u on u.email = v.login || '@example.com'
+    join public.branches b on b.name = v.branch;
+    insert into public.services (org_id, name, price)
+    select o.id, v.name, v.price from public.organizations o, (values ('قص شعر', 4000), ('ذقن', 2500), ('صبغة', 8000)) v (name, price)
+    where o.name = 'صالون التجربة';
+    insert into public.branch_service_prices (branch_id, service_id, org_id, price)
+    select b.id, s.id, s.org_id, 5000 from public.services s join public.branches b using (org_id)
+    where s.name = 'قص شعر' and b.name = 'فرع النرجس';
+    insert into public.barbers (org_id, branch_id, name)
+    select b.org_id, b.id, v.name from (values ('فرع العليا', 'خالد'), ('فرع العليا', 'ياسر'), ('فرع النرجس', 'رامي')) v (branch, name)
     join public.branches b on b.name = v.branch;`);
 
   console.log(`Supabase المحلي جاهز
