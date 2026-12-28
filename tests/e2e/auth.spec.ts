@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { fits, login } from "./helpers";
 
 test("غير المسجل يتحول لصفحة الدخول، وهي عربية من اليمين", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/sell");
   await expect(page).toHaveURL("/login");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 248, 242)");
@@ -32,7 +32,7 @@ test("كلمة المرور الغلط تعطي رسالة عربية ويبقى
   await login(page, "owner", "wrong-password");
   await expect(page.getByText("البريد أو كلمة المرور غير صحيحة")).toBeVisible();
   await expect(page.getByLabel("البريد")).toHaveValue("owner@example.com");
-  await page.goto("/");
+  await page.goto("/sell");
   await expect(page).toHaveURL("/login");
 });
 
@@ -56,6 +56,6 @@ test("الدخول يبقى بعد التحديث، والخروج ينهيه", 
   await expect(page).toHaveURL("/sell");
   await page.getByRole("button", { name: "خروج" }).click();
   await expect(page).toHaveURL("/login");
-  await page.goto("/");
+  await page.goto("/sell");
   await expect(page).toHaveURL("/login");
 });

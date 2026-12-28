@@ -309,8 +309,9 @@ test("البيع يتوقف بعد آخر يوم أو مع الإيقاف، وا
 });
 
 test("ملف المشتركين: إعادة تشغيله آمنة، وأول مدير هو المالك الوحيد", async () => {
-  const [first, second] = readdirSync(new URL("../../supabase/migrations/", import.meta.url)).sort().map((f) => read(`../../supabase/migrations/${f}`));
-  await db.exec(second); // فيه أكثر من صالون: ما ينضاف مدير جديد
+  const [first, second, third] = readdirSync(new URL("../../supabase/migrations/", import.meta.url)).sort().map((f) => read(`../../supabase/migrations/${f}`));
+  await db.exec(third);
+  // فيه أكثر من صالون: ما ينضاف مدير جديد
   assert.deepEqual((await admin("select user_id from private.platform_admins")).map((r) => r.user_id), [U.owner]);
 
   const real = new PGlite(); // نفس وضع المشروع الحقيقي: صالون واحد ثم الملف الثاني
@@ -324,4 +325,36 @@ test("ملف المشتركين: إعادة تشغيله آمنة، وأول م�
   await real.exec(second);
   assert.deepEqual(await admins(), ["me@example.com"]);
   await real.close();
+});
+
+test("التسجيل الذاتي: من الخادم فقط، بحدود، ويعطي 14 يوماً", async () => {
+  const server = (sql, args) => as(null, sql, args, "service_role");
+  const begin = (ip) => server("select begin_signup($1) ok", [ip]).then((r) => r[0].ok);
+  const u = await newUser("self@example.com");
+  for (const role of ["anon", "authenticated"]) {
+    await assert.rejects(as(U.owner, "select begin_signup('x')", [], role), denied);
+    await assert.rejects(as(U.owner, "select finish_signup($1, 'ص', 'م', '966501234567')", [u], role), denied);
+  }
+  const [{ id }] = await server("select finish_signup($1, 'صالون ذاتي', 'فهد', '966501234567') id", [u]);
+  const s = (await as(U.owner, "select *, trial_last_day - today as left from list_subscribers()")).find((x) => x.id === id);
+  assert.deepEqual([s.name, s.owner_id, s.phone, s.left, s.branches], ["صالون ذاتي", u, "966501234567", 14, 0]);
+  await assert.rejects(as(u, "select * from list_subscribers()"), /not_allowed/);
+  await assert.rejects(as(u, "select * from private.signups"), denied);
+  // فشل الربط ما يترك صالوناً ناقصاً
+  const count = async () => (await admin("select count(*)::int n from organizations"))[0].n;
+  const before = await count();
+  await assert.rejects(server("select finish_signup($1, 'ص', 'م', 'abc')", [await newUser("bad@example.com")]));
+  await assert.rejects(server("select finish_signup($1, 'ص', 'م', '966501234567')", [U.otherOwner]), /profiles_pkey/);
+  assert.equal(await count(), before);
+
+  for (let i = 0; i < 10; i++) assert.equal(await begin("same"), true);
+  assert.equal(await begin("same"), false);
+  assert.equal(await begin("different"), true);
+  await admin("update private.signup_attempts set created_at = now() - interval '2 hours' where ip_hash = 'same'");
+  assert.equal(await begin("same"), true);
+  await admin("insert into private.signup_attempts select 'n' || g from generate_series(1, 300) g");
+  assert.equal(await begin("another"), false);
+  await admin("update private.signup_attempts set created_at = now() - interval '25 hours'");
+  assert.equal(await begin("another"), true);
+  assert.equal((await admin("select count(*)::int n from private.signup_attempts"))[0].n, 1);
 });

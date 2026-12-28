@@ -18,7 +18,7 @@ export default async function SubscribersPage() {
       rows={subscribers.map((s) => ({
         id: s.id,
         title: s.name,
-        note: `${s.owner_name ?? "بدون مالك"}، الفروع: ${s.branches}`,
+        note: `${s.owner_name ?? "بدون مالك"}، الفروع: ${s.branches}${s.phone ? "، سجّل بنفسه" : ""}`,
         side: status(s),
         active: !s.suspended,
       }))}

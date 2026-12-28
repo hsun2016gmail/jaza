@@ -2,6 +2,8 @@ import Link from "next/link";
 import { isPlatformAdmin, requireMe } from "@/lib/auth";
 import { formatDay } from "@/lib/day";
 import { sellingStopped, STOPPED } from "@/lib/subscription";
+import { SUPPORT_WHATSAPP } from "@/lib/contact";
+import { whatsappLink } from "@/lib/whatsapp";
 import { Logo } from "../logo";
 import { LogoutButton } from "../logout-button";
 import { Nav } from "./nav";
@@ -26,9 +28,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Nav owner={me.role === "owner"} admin={await isPlatformAdmin()} />
       </header>
       {sellingStopped(me.org) ? (
-        <p role="status" className="bg-red-700 px-4 py-3 text-center font-medium text-white print:hidden">
-          {STOPPED}
-        </p>
+        <div role="status" className="bg-red-700 px-4 py-3 text-center font-medium text-white print:hidden">
+          {STOPPED}.
+          {me.role === "owner" && (
+            <a
+              href={whatsappLink(`السلام عليكم، أبغى أفعّل اشتراك ${me.org.name} في كاشير جازة`, SUPPORT_WHATSAPP)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mx-auto mt-2 grid min-h-11 w-fit place-items-center rounded-xl bg-white px-5 font-bold text-red-700"
+            >
+              فعّل اشتراكك بالواتساب
+            </a>
+          )}
+        </div>
       ) : (
         me.role === "owner" &&
         me.org.trial_last_day && (

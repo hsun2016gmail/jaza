@@ -7,4 +7,4 @@ export const sellingStopped = (org: Org) =>
   !!org.suspended ||
   (!!org.trial_last_day && businessDay(new Date(), org.timezone, org.day_start_hour) > org.trial_last_day);
 
-export const STOPPED = "البيع متوقف لأن فترة التجربة انتهت أو الاشتراك موقوف. إيصالاتك وتقاريرك محفوظة. تواصل مع كاشير جازة للتفعيل";
+export const STOPPED = "البيع متوقف لأن فترة التجربة انتهت أو الاشتراك موقوف. الإيصالات والتقارير محفوظة";

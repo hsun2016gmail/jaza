@@ -14,7 +14,7 @@ export function createAdminClient() {
   });
 }
 
-export const NO_SECRET = "إدارة حسابات الدخول غير مجهزة: المفتاح السري ناقص على الخادم";
+const NO_SECRET = "إدارة حسابات الدخول غير مجهزة: المفتاح السري ناقص على الخادم";
 export const WEAK = "كلمة المرور لازم 8 أحرف أو أكثر";
 
 /** ينشئ حساب دخول جديد. تأكد من صلاحية المستخدم قبلها. */
@@ -37,4 +37,15 @@ export async function createLogin(rawEmail: string, password: string): Promise<{
 export async function deleteLogin(id: string) {
   const result = await createAdminClient()?.auth.admin.deleteUser(id);
   if (result?.error) console.error("delete login failed", result.error.code);
+}
+
+/** يغيّر كلمة مرور حساب. تأكد من الصلاحية على هذا الحساب قبلها. يرجع رسالة إذا فشل. */
+export async function setPassword(id: string, password: string): Promise<string | null> {
+  if (password.length < 8) return WEAK;
+  const admin = createAdminClient();
+  if (!admin) return NO_SECRET;
+  const { error } = await admin.auth.admin.updateUserById(id, { password });
+  if (!error) return null;
+  console.error("set password failed", error.code, error.status);
+  return error.code === "weak_password" ? "كلمة المرور ضعيفة، اختر أقوى منها" : "ما تغيّرت كلمة المرور. حاول مرة ثانية";
 }

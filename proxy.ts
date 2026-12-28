@@ -2,6 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "@/lib/env";
 
+/** تفتح بدون دخول */
+const PUBLIC = ["/", "/login", "/signup", "/terms"];
+
 /** يجدد الجلسة مع كل طلب، ويحوّل غير المسجل لصفحة الدخول. الصلاحيات الفعلية في قاعدة البيانات. */
 export async function proxy(request: NextRequest) {
   const { url, key } = supabaseEnv();
@@ -22,7 +25,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
 
   const response =
-    !data && request.nextUrl.pathname !== "/login"
+    !data && !PUBLIC.includes(request.nextUrl.pathname)
       ? NextResponse.redirect(new URL("/login", request.url), 303)
       : NextResponse.next({ request });
   for (const apply of changes) apply(response);

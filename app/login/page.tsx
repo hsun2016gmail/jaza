@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isSignedIn } from "@/lib/auth";
 import { Logo } from "../logo";
@@ -18,6 +19,12 @@ export default async function LoginPage() {
         </div>
       </div>
       <LoginForm />
+      <p className="text-center">
+        ما عندك حساب؟{" "}
+        <Link href="/signup" className="font-medium text-action underline">
+          ابدأ تجربة مجانية
+        </Link>
+      </p>
     </main>
   );
 }

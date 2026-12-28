@@ -9,6 +9,8 @@ const alexandria = Alexandria({
 });
 
 export const metadata: Metadata = {
+  // عنوان الموقع من Netlify، لصورة المعاينة عند إرسال الرابط
+  metadataBase: process.env.URL ? new URL(process.env.URL) : undefined,
   title: { default: "كاشير جازة", template: "%s | كاشير جازة" },
   description: "كاشير لصالونات الحلاقة بأكثر من فرع",
   robots: { index: false },

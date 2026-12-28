@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase";
 export type Subscriber = {
   id: string;
   name: string;
+  // تظهر بعد تشغيل ملف 20261228200000_signup.sql
+  owner_id?: string | null;
+  phone?: string | null;
   owner_name: string | null;
   owner_email: string | null;
   branches: number;

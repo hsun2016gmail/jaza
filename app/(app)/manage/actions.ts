@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createAdminClient, createLogin, deleteLogin, NO_SECRET, WEAK } from "@/lib/admin";
+import { createAdminClient, createLogin, deleteLogin, setPassword } from "@/lib/admin";
 import { requireOwner } from "@/lib/auth";
 import { parsePrice } from "@/lib/money";
 import { createClient } from "@/lib/supabase";
@@ -168,14 +168,8 @@ export async function saveCashier(id: string, _: FormState, form: FormData): Pro
 
   const password = String(form.get("password") ?? "");
   if (password) {
-    if (password.length < 8) return fail(WEAK);
-    const admin = createAdminClient();
-    if (!admin) return fail(NO_SECRET);
-    const { error } = await admin.auth.admin.updateUserById(cashier.id, { password });
-    if (error) {
-      console.error("cashier password failed", error.code, error.status);
-      return fail(error.code === "weak_password" ? "كلمة المرور ضعيفة، اختر أقوى منها" : "ما تغيّرت كلمة المرور. حاول مرة ثانية");
-    }
+    const problem = await setPassword(cashier.id, password);
+    if (problem) return fail(problem);
   }
 
   const db = await createClient();

@@ -56,6 +56,7 @@ select private.setup_organization(
 
 4. من Authentication ثم Sign In / Providers أوقف **Allow new users to sign up**، فما ينشئ أحد حساباً بنفسه.
 5. شغّل `supabase/migrations/20261228100000_subscribers.sql`. مالك الصالون الوحيد الموجود وقتها يصير مدير النظام، وتظهر له شاشة «المشتركون» لإضافة صالونات ثانية بفترة تجربة.
+6. شغّل  لتفعيل التسجيل الذاتي من صفحة . رقم واتساب خدمة العملاء في .
 
 ## النشر للتجربة على Netlify
 

@@ -10,11 +10,13 @@ export function ActionForm({
   title,
   action,
   back,
+  submit = "حفظ",
   children,
 }: {
   title: string;
   action: FormAction;
   back: string;
+  submit?: string;
   children: React.ReactNode;
 }) {
   const [state, dispatch, pending] = useActionState(action, { error: "" });
@@ -39,7 +41,7 @@ export function ActionForm({
           disabled={pending}
           className="min-h-12 flex-1 rounded-xl bg-action font-bold text-white disabled:opacity-60"
         >
-          {pending ? "جارٍ الحفظ…" : "حفظ"}
+          {pending ? "جارٍ الحفظ…" : submit}
         </button>
         <Link
           href={back}

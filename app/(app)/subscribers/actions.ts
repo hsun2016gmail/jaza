@@ -1,11 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createLogin, deleteLogin } from "@/lib/admin";
+import { createLogin, deleteLogin, setPassword } from "@/lib/admin";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { isDay } from "@/lib/day";
 import { latinDigits } from "@/lib/money";
 import { createClient } from "@/lib/supabase";
+import { getSubscribers } from "./data";
 import type { FormState } from "../manage/_ui/form";
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
@@ -40,6 +41,15 @@ export async function saveSubscriber(id: string, _: FormState, form: FormData): 
   await requirePlatformAdmin();
   const day = text(form, "last_day");
   if (day && !isDay(day)) return { error: "التاريخ غير صحيح" };
+
+  const password = String(form.get("password") ?? "");
+  if (password) {
+    // القائمة ما فيها إلا ملاك الصالونات المشتركة، فما يتغيّر بها حساب غيرهم
+    const owner = (await getSubscribers()).find((s) => s.id === id)?.owner_id;
+    if (!owner) return { error: "هذا الصالون غير موجود" };
+    const problem = await setPassword(owner, password);
+    if (problem) return { error: problem };
+  }
   const { error } = await (await createClient()).rpc("set_subscriber", {
     p_org_id: id,
     p_trial_last_day: day || null,
