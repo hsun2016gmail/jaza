@@ -6,6 +6,7 @@ import { formatPrice } from "@/lib/money";
 import { summarize, type ReportSale, type Summary } from "@/lib/report";
 import { PAYMENTS, type Payment } from "@/lib/sales";
 import { createClient } from "@/lib/supabase";
+import { reportText, whatsappLink } from "@/lib/whatsapp";
 import { DayPicker } from "./day-picker";
 
 export const metadata: Metadata = { title: "التقرير اليومي" };
@@ -46,6 +47,11 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
   const branches = found.data
     .map((b) => ({ ...b, sales: sales.filter((s) => s.branch_id === b.id) }))
     .filter((b) => b.active || b.sales.length > 0);
+  const parts = branches.map((b) => ({ key: b.id, title: b.name, summary: summarize(b.sales), main: false }));
+  if (branches.length > 1) {
+    const title = branches.length === 2 ? "إجمالي الفرعين" : "إجمالي الفروع";
+    parts.unshift({ key: "all", title, summary: summarize(sales), main: true });
+  }
 
   return (
     <>
@@ -59,12 +65,17 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
         {day === today ? "اليوم، " : ""}
         {formatDay(day)}
       </p>
+      <a
+        href={whatsappLink(reportText(me.org.name, day, parts))}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-3 grid min-h-12 place-items-center rounded-xl border border-line bg-white px-6 font-medium text-action sm:inline-grid"
+      >
+        إرسال التقرير بالواتساب
+      </a>
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
-        {branches.length > 1 && (
-          <Report title={branches.length === 2 ? "إجمالي الفرعين" : "إجمالي الفروع"} summary={summarize(sales)} main />
-        )}
-        {branches.map((b) => (
-          <Report key={b.id} title={b.name} summary={summarize(b.sales)} />
+        {parts.map(({ key, ...part }) => (
+          <Report key={key} {...part} />
         ))}
       </div>
       <p className="mt-4 text-sm text-muted">
@@ -86,7 +97,7 @@ function Step({ day, label }: { day: string; label: string }) {
   );
 }
 
-function Report({ title, summary: s, main = false }: { title: string; summary: Summary; main?: boolean }) {
+function Report({ title, summary: s, main }: { title: string; summary: Summary; main: boolean }) {
   return (
     <section
       aria-label={title}

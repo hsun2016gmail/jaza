@@ -7,6 +7,7 @@ import { formatPrice } from "@/lib/money";
 import { PAYMENTS, formatTime, type Sale } from "@/lib/sales";
 import { createClient } from "@/lib/supabase";
 import { PrintButton } from "./print-button";
+import { SendReceipt } from "./send";
 import { VoidForm } from "./void-form";
 
 export const metadata: Metadata = { title: "إيصال" };
@@ -79,23 +80,16 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
         </dl>
         <p className="mt-2 text-center text-sm text-muted">هذا إيصال وليس فاتورة ضريبية</p>
       </article>
-      <div className="mt-4 grid grid-cols-2 gap-2 print:hidden">
+      <div className="mt-4 grid gap-2 print:hidden">
         <Link
           href={`/sell?branch=${sale.branch_id}`}
-          className="col-span-2 grid min-h-13 place-items-center rounded-xl bg-action font-bold text-white"
+          className="grid min-h-13 place-items-center rounded-xl bg-action font-bold text-white"
         >
           عملية جديدة
         </Link>
         <PrintButton />
-        <a
-          href={`https://wa.me/?text=${encodeURIComponent(text)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="grid min-h-12 place-items-center rounded-xl border border-line bg-white font-medium text-action"
-        >
-          إرسال بالواتساب
-        </a>
       </div>
+      <SendReceipt text={text} />
       {canVoid && <VoidForm id={sale.id} />}
       {!canVoid && !sale.voided_at && (
         <p className="mt-4 text-center text-sm text-muted print:hidden">
