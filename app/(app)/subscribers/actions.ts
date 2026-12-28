@@ -12,12 +12,10 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim
 
 export async function addSubscriber(_: FormState, form: FormData): Promise<FormState> {
   await requirePlatformAdmin();
-  const [name, owner, branch1, branch2] = ["name", "owner", "branch1", "branch2"].map((f) => text(form, f));
+  const [name, owner] = [text(form, "name"), text(form, "owner")];
   if (!name) return { error: "اكتب اسم الصالون" };
   if (!owner) return { error: "اكتب اسم المالك" };
-  if (!branch1) return { error: "اكتب اسم الفرع الأول" };
-  if ([name, owner, branch1, branch2].some((v) => v.length > 100)) return { error: "فيه اسم طويل، اختصره" };
-  if (branch1 === branch2) return { error: "اسم الفرعين متشابه" };
+  if (name.length > 100 || owner.length > 100) return { error: "فيه اسم طويل، اختصره" };
   const days = latinDigits(text(form, "days"));
   if (!/^\d{1,3}$/.test(days) || +days < 1 || +days > 365) return { error: "مدة التجربة من 1 إلى 365 يوماً" };
 
@@ -28,7 +26,6 @@ export async function addSubscriber(_: FormState, form: FormData): Promise<FormS
     p_user_id: login.id,
     p_org: name,
     p_owner: owner,
-    p_branches: [branch1, branch2].filter(Boolean),
     p_trial_days: +days,
   });
   if (error) {

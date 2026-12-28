@@ -7,8 +7,6 @@ export default function NewSubscriber() {
     <ActionForm title="صالون جديد" action={addSubscriber} back="/subscribers">
       <Field label="اسم الصالون" name="name" />
       <Field label="اسم المالك" name="owner" />
-      <Field label="الفرع الأول" name="branch1" />
-      <Field label="الفرع الثاني" name="branch2" hint="اختياري. يقدر المالك يضيف فروعاً بعدين." />
       <Field label="بريد المالك" name="email" type="email" dir="ltr" />
       <Field
         label="كلمة المرور"

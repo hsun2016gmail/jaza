@@ -21,7 +21,19 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
   if (!branch) {
     return (
       <Notice>
-        {me.role === "owner" ? "ما فيه فرع مفعّل. أضف فرعاً من الإدارة." : "فرعك موقوف حالياً. تواصل مع المالك."}
+        {me.role === "owner" ? (
+          <>
+            عشان تبدأ البيع: أضف فرعك، ثم الخدمات، ثم الحلاقين.
+            <Link
+              href="/manage/branches/new"
+              className="mt-3 grid min-h-12 place-items-center rounded-xl bg-action font-bold text-white"
+            >
+              أضف فرعاً
+            </Link>
+          </>
+        ) : (
+          "فرعك موقوف حالياً. تواصل مع المالك."
+        )}
       </Notice>
     );
   }
@@ -73,5 +85,5 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
 }
 
 function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="mt-4 rounded-2xl border border-line bg-white p-4 leading-7">{children}</p>;
+  return <div className="mt-4 rounded-2xl border border-line bg-white p-4 leading-7">{children}</div>;
 }

@@ -64,22 +64,22 @@ begin
     order by o.created_at desc;
 end $$;
 
--- الحساب ينشأ أولاً في auth.users من خادم التطبيق، وهنا ينربط بصالونه.
+-- الحساب ينشأ أولاً في auth.users من خادم التطبيق، وهنا ينربط بصالونه. الفروع يضيفها المالك بنفسه.
+drop function if exists public.add_subscriber(uuid, text, text, text[], integer); -- صيغة أولى كانت تطلب الفروع
 create or replace function public.add_subscriber(
-  p_user_id uuid, p_org text, p_owner text, p_branches text[], p_trial_days integer
+  p_user_id uuid, p_org text, p_owner text, p_trial_days integer
 ) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   new_org uuid;
 begin
   if not public.is_platform_admin() then raise exception 'not_allowed'; end if;
-  if p_trial_days is null or p_trial_days not between 1 and 365 or coalesce(cardinality(p_branches), 0) not between 1 and 20 then
+  if p_trial_days is null or p_trial_days not between 1 and 365 then
     raise exception 'invalid_subscriber';
   end if;
   insert into public.organizations (name) values (btrim(p_org)) returning id into new_org;
   update public.organizations set trial_last_day = private.business_day(new_org, now()) + p_trial_days where id = new_org;
   insert into public.profiles (user_id, org_id, role, name) values (p_user_id, new_org, 'owner', btrim(p_owner));
-  insert into public.branches (org_id, name) select new_org, btrim(b) from unnest(p_branches) b;
   return new_org;
 end $$;
 
@@ -96,10 +96,10 @@ end $$;
 
 revoke all on function private.check_subscription() from public, anon, authenticated;
 revoke all on function public.is_platform_admin(), public.list_subscribers(),
-  public.add_subscriber(uuid, text, text, text[], integer), public.set_subscriber(uuid, date, boolean)
+  public.add_subscriber(uuid, text, text, integer), public.set_subscriber(uuid, date, boolean)
   from public, anon, service_role;
 grant execute on function public.is_platform_admin(), public.list_subscribers(),
-  public.add_subscriber(uuid, text, text, text[], integer), public.set_subscriber(uuid, date, boolean)
+  public.add_subscriber(uuid, text, text, integer), public.set_subscriber(uuid, date, boolean)
   to authenticated;
 
 -- أول مدير للنظام: مالك الصالون الوحيد الموجود وقت التشغيل. ما يتكرر بعد إضافة أي صالون.

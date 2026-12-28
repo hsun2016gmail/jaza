@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useId } from "react";
 
 const control =
@@ -30,6 +31,16 @@ export function BranchSelect({ branches, value }: { branches: Branch[]; value?: 
   // الفرع الموقوف يظهر فقط إذا كان هو المختار حالياً
   const options = branches.filter((b) => b.active || b.id === value);
   const id = useId();
+  if (options.length === 0) {
+    return (
+      <p className="leading-7">
+        ما فيه فرع مفعّل.{" "}
+        <Link href="/manage/branches/new" className="font-medium text-action underline">
+          أضف فرعاً أولاً
+        </Link>
+      </p>
+    );
+  }
   return (
     <div>
       <label htmlFor={id} className="font-medium">

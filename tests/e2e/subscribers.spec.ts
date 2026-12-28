@@ -17,7 +17,6 @@ test("صالون جديد بتجربة 14 يوماً، ثم الإيقاف وا�
   await page.getByRole("link", { name: "أضف صالوناً" }).click();
   await page.getByLabel("اسم الصالون").fill(name);
   await page.getByLabel("اسم المالك").fill("سعد");
-  await page.getByLabel("الفرع الأول").fill("الرئيسي");
   await page.getByLabel("بريد المالك").fill("owner@example.com");
   await page.getByLabel("كلمة المرور").fill("first-pass-1");
   await expect(page.getByLabel("مدة التجربة بالأيام")).toHaveValue("14");
@@ -37,6 +36,13 @@ test("صالون جديد بتجربة 14 يوماً، ثم الإيقاف وا�
   await expect(theirs.getByRole("link", { name: "المشتركون" })).toHaveCount(0);
   await theirs.goto("/subscribers");
   await expect(theirs).toHaveURL("/sell");
+  await theirs.goto("/manage/barbers/new");
+  await expect(theirs.getByRole("link", { name: "أضف فرعاً أولاً" })).toBeVisible();
+  await theirs.goto("/sell");
+  await theirs.getByRole("link", { name: "أضف فرعاً" }).click();
+  await theirs.getByLabel("اسم الفرع").fill("الرئيسي");
+  await save(theirs);
+  await expect(theirs.getByRole("listitem").filter({ hasText: "الرئيسي" })).toBeVisible();
   await theirs.goto("/manage/services/new");
   await theirs.getByLabel("اسم الخدمة").fill("قص");
   await theirs.getByLabel("السعر الأساسي بالريال").fill("30");

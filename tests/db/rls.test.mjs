@@ -250,7 +250,7 @@ test("إدارة المشتركين لمدير النظام فقط", async () =>
   for (const who of [U.owner, U.otherOwner, U.cashier1, U.stranger, null]) {
     assert.equal((await as(who, "select is_platform_admin() a"))[0].a, false);
     await assert.rejects(as(who, "select * from list_subscribers()"), /not_allowed/);
-    await assert.rejects(as(who, "select add_subscriber($1, 'ص', 'م', array['ف'], 14)", [u]), /not_allowed/);
+    await assert.rejects(as(who, "select add_subscriber($1, 'ص', 'م', 14)", [u]), /not_allowed/);
     await assert.rejects(setSub(who, X.org2, null), /not_allowed/);
   }
   for (const role of ["anon", "service_role"])
@@ -263,21 +263,24 @@ test("إدارة المشتركين لمدير النظام فقط", async () =>
 test("المدير يضيف صالوناً، والتجربة 14 يوماً، وما يشوف مبيعات غيره", async () => {
   await admin("insert into private.platform_admins values ($1)", [U.owner]);
   const u = await newUser("t2@example.com");
-  const [{ id }] = await as(U.owner, "select add_subscriber($1, 'صالون التجربة', 'سعد', array['أ', 'ب'], 14) id", [u]);
+  const [{ id }] = await as(U.owner, "select add_subscriber($1, 'صالون التجربة', 'سعد', 14) id", [u]);
   const list = await as(U.owner, "select *, trial_last_day - today as left from list_subscribers()");
   const s = list.find((x) => x.id === id);
-  assert.deepEqual([s.name, s.owner_name, s.owner_email, s.branches, s.left, s.suspended], ["صالون التجربة", "سعد", "t2@example.com", 2, 14, false]);
+  assert.deepEqual([s.name, s.owner_name, s.owner_email, s.branches, s.left, s.suspended], ["صالون التجربة", "سعد", "t2@example.com", 0, 14, false]);
   assert.ok(!list.some((x) => x.id === X.org), "صالون المدير ما يظهر");
   assert.deepEqual(new Set((await as(U.owner, "select org_id from sales")).map((r) => r.org_id)), new Set([X.org]));
   assert.deepEqual((await as(U.owner, "select id from organizations")).map((r) => r.id), [X.org]);
   assert.deepEqual((await as(u, "select name from organizations")).map((r) => r.name), ["صالون التجربة"]);
   assert.equal((await as(u, "select id from sales")).length, 0);
+  // المالك الجديد يضيف فروعه بنفسه
+  await as(u, "insert into branches (org_id, name) values ($1, 'فرعي')", [id]);
+  assert.deepEqual((await as(u, "select name from branches")).map((r) => r.name), ["فرعي"]);
 
   // حساب مربوط بصالون ما ينتقل لصالون ثاني، وما يبقى صالون ناقص
   const before = (await admin("select count(*)::int n from organizations"))[0].n;
-  await assert.rejects(as(U.owner, "select add_subscriber($1, 'ص', 'م', array['ف'], 14)", [U.otherOwner]), /profiles_pkey/);
-  for (const [branches, days] of [[[], 14], [["ف"], 0], [["ف"], 366], [["ف"], null]])
-    await assert.rejects(as(U.owner, "select add_subscriber($1, 'ص', 'م', $2, $3)", [await newUser(randomUUID()), branches, days]), /invalid_subscriber/);
+  await assert.rejects(as(U.owner, "select add_subscriber($1, 'ص', 'م', 14)", [U.otherOwner]), /profiles_pkey/);
+  for (const days of [0, 366, null])
+    await assert.rejects(as(U.owner, "select add_subscriber($1, 'ص', 'م', $2)", [await newUser(randomUUID()), days]), /invalid_subscriber/);
   assert.equal((await admin("select count(*)::int n from organizations"))[0].n, before);
 });
 
