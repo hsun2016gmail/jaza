@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMe } from "@/lib/auth";
+import { businessDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
 import { PAYMENTS, formatTime, type Sale } from "@/lib/sales";
 import { createClient } from "@/lib/supabase";
 import { PrintButton } from "./print-button";
+import { VoidForm } from "./void-form";
 
 export const metadata: Metadata = { title: "إيصال" };
 
@@ -25,6 +27,9 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const sale = data as Receipt;
   const time = formatTime(sale.created_at, me.org.timezone);
 
+  const sameDay = sale.business_day === businessDay(new Date(), me.org.timezone, me.org.day_start_hour);
+  const canVoid = !sale.voided_at && (me.role === "owner" || sameDay);
+
   const text = [
     me.org.name,
     `إيصال رقم ${sale.receipt_no}، ${sale.branch_name}`,
@@ -40,7 +45,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
 
   return (
     <div className="mx-auto max-w-md">
-      {query.new && (
+      {query.new && !sale.voided_at && (
         <p role="status" className="mb-4 rounded-2xl bg-green-800 p-4 text-center font-bold text-white print:hidden">
           تم تسجيل العملية
         </p>
@@ -51,9 +56,13 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
         <p className="mt-3 text-center font-medium">إيصال رقم {sale.receipt_no}</p>
         <p className="text-center text-sm text-muted">{time}</p>
         {sale.voided_at && (
-          <p className="mt-3 rounded-xl border border-red-700 p-3 text-center font-medium text-red-700">
-            عملية ملغاة. السبب: {sale.void_reason}
-          </p>
+          <div className="mt-3 rounded-xl border border-red-700 p-3 text-center text-red-700">
+            <p className="font-bold">عملية ملغاة</p>
+            <p className="break-words">السبب: {sale.void_reason}</p>
+            <p className="text-sm">
+              ألغاها {sale.voided_by_name}، {formatTime(sale.voided_at, me.org.timezone)}
+            </p>
+          </div>
         )}
         <dl className="mt-4 border-y border-line py-2">
           {sale.items.map((i) => (
@@ -87,6 +96,12 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           إرسال بالواتساب
         </a>
       </div>
+      {canVoid && <VoidForm id={sale.id} />}
+      {!canVoid && !sale.voided_at && (
+        <p className="mt-4 text-center text-sm text-muted print:hidden">
+          انتهى يوم هذه العملية. المالك فقط يقدر يلغيها.
+        </p>
+      )}
     </div>
   );
 }

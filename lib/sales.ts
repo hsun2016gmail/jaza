@@ -11,7 +11,9 @@ export type Sale = {
   payment: Payment;
   total: number;
   created_at: string;
+  business_day: string;
   voided_at: string | null;
+  voided_by_name: string | null;
   void_reason: string | null;
 };
 

@@ -159,7 +159,16 @@ try {
     where s.name = 'قص شعر' and b.name = 'فرع النرجس';
     insert into public.barbers (org_id, branch_id, name)
     select b.org_id, b.id, v.name from (values ('فرع العليا', 'خالد'), ('فرع العليا', 'ياسر'), ('فرع النرجس', 'رامي')) v (branch, name)
-    join public.branches b on b.name = v.branch;`);
+    join public.branches b on b.name = v.branch;
+    -- عملية قديمة: يومها انتهى، فما يقدر الكاشير يلغيها
+    insert into public.sales (id, org_id, branch_id, branch_name, receipt_no, barber_id, barber_name, cashier_id, cashier_name, payment, total, business_day, request_id, created_at)
+    select '00000000-0000-4000-8000-000000000001', b.org_id, b.id, b.name, 1, m.id, m.name, p.user_id, p.name, 'cash', 4000,
+      private.business_day(b.org_id, now() - interval '2 days'), gen_random_uuid(), now() - interval '2 days'
+    from public.branches b join public.barbers m on m.branch_id = b.id and m.name = 'خالد'
+    join public.profiles p on p.branch_id = b.id and p.name = 'سالم';
+    insert into public.sale_items select '00000000-0000-4000-8000-000000000001', id, name, 4000, 1 from public.services
+    where name = 'قص شعر';
+    update public.branches set next_receipt_no = 2 where name = 'فرع العليا';`);
 
   console.log(`Supabase المحلي جاهز
 SUPABASE_URL=http://localhost:${GATEWAY}

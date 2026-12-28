@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "./supabase";
 
-type Person = { userId: string; name: string; org: { id: string; name: string; timezone: string } };
+type Person = { userId: string; name: string; org: { id: string; name: string; timezone: string; day_start_hour: number } };
 export type Me =
   | (Person & { role: "owner"; branch: null })
   | (Person & { role: "cashier"; branch: { id: string; name: string } });
@@ -21,7 +21,7 @@ export const requireMe = cache(async (): Promise<Me> => {
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("name, role, active, org:organizations(id, name, timezone), branch:branches(id, name)")
+    .select("name, role, active, org:organizations(id, name, timezone, day_start_hour), branch:branches(id, name)")
     .eq("user_id", auth.claims.sub)
     .maybeSingle();
   if (error) throw new Error(`تعذر قراءة حساب المستخدم: ${error.message}`);
