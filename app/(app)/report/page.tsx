@@ -16,10 +16,11 @@ async function readSales(day: string) {
   const db = await createClient();
   const sales: ReportSale[] = [];
   for (;;) {
-    const { data, error } = await db
+    const { data, error, count } = await db
       .from("sales")
       .select(
         "id, branch_id, branch_name, receipt_no, barber_id, barber_name, payment, total, voided_at, voided_by_name, void_reason",
+        { count: "exact" },
       )
       .eq("business_day", day)
       .order("branch_id")
@@ -27,21 +28,24 @@ async function readSales(day: string) {
       .range(sales.length, sales.length + 999)
       .overrideTypes<ReportSale[], { merge: false }>();
     if (error) throw new Error(`تعذر قراءة العمليات: ${error.message}`);
-    if (data.length === 0) return sales;
     sales.push(...data);
+    if (data.length === 0 || sales.length >= (count ?? Infinity)) return sales;
   }
 }
 
 export default async function ReportPage({ searchParams }: PageProps<"/report">) {
-  const [me, query] = await Promise.all([requireMe(), searchParams]);
-  const today = businessDay(new Date(), me.org.timezone, me.org.day_start_hour);
-  const day = isDay(query.day) && query.day <= today ? query.day : today;
-
+  const query = await searchParams;
+  // نقرأ اليوم المتوقع مباشرة بدل انتظار إعدادات الصالون، ونعيد القراءة فقط لو طلع يوم ثاني
+  const expected = isDay(query.day) ? query.day : businessDay(new Date(), "Asia/Riyadh", 5);
   const db = await createClient();
-  const [sales, found] = await Promise.all([
-    readSales(day),
+  const [me, early, found] = await Promise.all([
+    requireMe(),
+    readSales(expected),
     db.from("branches").select("id, name, active").order("name"),
   ]);
+  const today = businessDay(new Date(), me.org.timezone, me.org.day_start_hour);
+  const day = isDay(query.day) && query.day <= today ? query.day : today;
+  const sales = day === expected ? early : await readSales(day);
   if (found.error) throw new Error(`تعذر قراءة الفروع: ${found.error.message}`);
   // الفرع الموقوف يظهر فقط في الأيام اللي باع فيها
   const branches = found.data

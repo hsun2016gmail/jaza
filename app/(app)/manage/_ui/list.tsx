@@ -34,6 +34,7 @@ export function List({
           <li key={row.id}>
             <Link
               href={`${href}/${row.id}`}
+              prefetch={false} // القائمة طويلة، وتجهيز كل سطر مسبقاً يثقل الخادم
               className="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4"
             >
               <span className="min-w-0">

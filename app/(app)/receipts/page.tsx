@@ -8,14 +8,16 @@ import { createClient } from "@/lib/supabase";
 export const metadata: Metadata = { title: "الإيصالات" };
 
 export default async function ReceiptsPage() {
-  const me = await requireMe();
   const db = await createClient();
-  const { data, error } = await db
-    .from("sales")
-    .select("id, branch_name, receipt_no, barber_name, payment, total, created_at, voided_at")
-    .order("created_at", { ascending: false })
-    .limit(50)
-    .overrideTypes<Sale[], { merge: false }>();
+  const [me, { data, error }] = await Promise.all([
+    requireMe(),
+    db
+      .from("sales")
+      .select("id, branch_name, receipt_no, barber_name, payment, total, created_at, voided_at")
+      .order("created_at", { ascending: false })
+      .limit(50)
+      .overrideTypes<Sale[], { merge: false }>(),
+  ]);
   if (error) throw new Error(`تعذر قراءة العمليات: ${error.message}`);
 
   return (
@@ -31,6 +33,7 @@ export default async function ReceiptsPage() {
           <li key={s.id}>
             <Link
               href={`/receipts/${s.id}`}
+              prefetch={false} // القائمة طويلة، وتجهيز كل سطر مسبقاً يثقل الخادم
               className="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4"
             >
               <span className="min-w-0">

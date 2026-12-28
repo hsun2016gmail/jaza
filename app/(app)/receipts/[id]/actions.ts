@@ -1,7 +1,6 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireMe } from "@/lib/auth";
 import { createClient } from "@/lib/supabase";
 
 const MESSAGES: Record<string, string> = {
@@ -16,7 +15,6 @@ export async function voidSale(
   _: { error: string },
   form: FormData,
 ): Promise<{ error: string }> {
-  await requireMe();
   const db = await createClient();
   // الصلاحية والسبب والمهلة تتحقق داخل void_sale في قاعدة البيانات
   const { error } = await db.rpc("void_sale", {

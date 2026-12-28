@@ -9,7 +9,7 @@ import { LogoutButton } from "../logout-button";
 import { Nav } from "./nav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const me = await requireMe();
+  const [me, admin] = await Promise.all([requireMe(), isPlatformAdmin()]);
   return (
     <>
       <header className="border-b border-line bg-white print:hidden">
@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
           <LogoutButton />
         </div>
-        <Nav owner={me.role === "owner"} admin={await isPlatformAdmin()} />
+        <Nav owner={me.role === "owner"} admin={admin} />
       </header>
       {sellingStopped(me.org) ? (
         <div role="status" className="bg-red-700 px-4 py-3 text-center font-medium text-white print:hidden">

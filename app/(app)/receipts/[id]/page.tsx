@@ -15,14 +15,13 @@ export const metadata: Metadata = { title: "إيصال" };
 type Receipt = Sale & { items: { service_name: string; price: number; qty: number }[] };
 
 export default async function ReceiptPage({ params, searchParams }: PageProps<"/receipts/[id]">) {
-  const [{ id }, query, me] = await Promise.all([params, searchParams, requireMe()]);
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = await createClient();
-  const { data, error } = await db
-    .from("sales")
-    .select("*, items:sale_items(service_name, price, qty)")
-    .eq("id", id)
-    .maybeSingle();
+  const [me, { data, error }] = await Promise.all([
+    requireMe(),
+    db.from("sales").select("*, items:sale_items(service_name, price, qty)").eq("id", id).maybeSingle(),
+  ]);
   if (error) throw new Error(`تعذر قراءة الإيصال: ${error.message}`);
   if (!data) notFound(); // غير موجود، أو من فرع ما يحق للمستخدم يشوفه
   const sale = data as Receipt;

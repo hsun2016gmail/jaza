@@ -11,11 +11,12 @@ function rows<T>({ data, error }: { data: unknown; error: { message: string } | 
 
 /** يقرأ جدولاً باسم المالك، فتحدد RLS المنشأة. */
 async function read<T>(table: string, columns: string) {
-  await requireOwner();
   const db = await createClient();
-  return rows<T>(
-    await db.from(table).select(columns).order("active", { ascending: false }).order("name"),
-  );
+  const [result] = await Promise.all([
+    db.from(table).select(columns).order("active", { ascending: false }).order("name"),
+    requireOwner(),
+  ]);
+  return rows<T>(result);
 }
 
 export type Service = {
@@ -33,16 +34,17 @@ export const getServices = () =>
   read<Service>("services", "id, name, price, active, prices:branch_service_prices(branch_id, price)");
 export const getBarbers = () => read<Barber>("barbers", "id, name, active, branch:branches(id, name)");
 export async function getCashiers() {
-  await requireOwner();
   const db = await createClient();
-  return rows<Cashier>(
-    await db
+  const [result] = await Promise.all([
+    db
       .from("profiles")
       .select("id:user_id, name, active, branch:branches(id, name)")
       .eq("role", "cashier")
       .order("active", { ascending: false })
       .order("name"),
-  );
+    requireOwner(),
+  ]);
+  return rows<Cashier>(result);
 }
 
 export function pick<T extends { id: string }>(list: T[], id: string): T {

@@ -14,6 +14,7 @@ const [GATEWAY, DB, AUTH, REST] = [54321, 54322, 54323, 54324];
 const KEY = "sb_publishable_local";
 const SECRET = "sb_secret_local"; // محلي فقط، ما يفتح أي مشروع حقيقي
 const PASSWORD = "jaza-test-1";
+const DELAY = Number(process.env.STACK_DELAY ?? 0); // تأخير كل طلب بالملي ثانية، لقياس السرعة
 
 const dir = mkdtempSync(join(tmpdir(), "jaza-stack-"));
 const root = process.getuid() === 0; // PostgreSQL يرفض التشغيل بحساب root
@@ -132,7 +133,7 @@ try {
         r.pipe(res);
       });
       up.on("error", () => res.writeHead(502).end());
-      req.pipe(up);
+      setTimeout(() => req.pipe(up), DELAY);
     })
     .listen(GATEWAY, "127.0.0.1");
 

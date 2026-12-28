@@ -1,6 +1,5 @@
 "use server";
 
-import { requireMe } from "@/lib/auth";
 import { STOPPED } from "@/lib/subscription";
 import { createClient } from "@/lib/supabase";
 
@@ -26,9 +25,8 @@ export type SaleInput = {
 export type SaleResult = { id: string } | { error: string; stale: boolean };
 
 export async function createSale(input: SaleInput): Promise<SaleResult> {
-  await requireMe();
   const db = await createClient();
-  // كل التحقق والحساب داخل create_sale في قاعدة البيانات
+  // الصلاحية وكل التحقق والحساب داخل create_sale في قاعدة البيانات
   const { data, error } = await db
     .rpc("create_sale", {
       p_branch_id: input.branchId,

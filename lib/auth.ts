@@ -24,6 +24,11 @@ export const isSignedIn = cache(async () => {
   return !!(await supabase.auth.getClaims()).data;
 });
 
+/**
+ * الشاشات تطلب بياناتها مع requireMe في نفس اللحظة (Promise.all) لأن كل رحلة لقاعدة البيانات لها وقت.
+ * هذا آمن: RLS تحدد ما يرجع لكل مستخدم، وrequireMe يحوّل غير المصرح له قبل عرض أي شيء.
+ */
+
 /** المستخدم الحالي. يحوّل لصفحة الدخول إذا ما فيه جلسة، ولصفحة التنبيه إذا الحساب موقوف أو بدون منشأة. */
 export const requireMe = cache(async (): Promise<Me> => {
   const supabase = await createClient();
@@ -44,16 +49,16 @@ export const requireMe = cache(async (): Promise<Me> => {
 /** للشاشات والأوامر الخاصة بالمالك. الكاشير يرجع للصفحة الرئيسية. */
 export async function requireOwner() {
   const me = await requireMe();
-  if (me.role !== "owner") redirect("/");
+  if (me.role !== "owner") redirect("/sell");
   return me;
 }
 
 /** مدير النظام: يضيف الصالونات المشتركة. ما له صلاحية على مبيعاتها. */
 export const isPlatformAdmin = cache(async () => {
-  if ((await requireMe()).role !== "owner") return false;
   return (await (await createClient()).rpc("is_platform_admin")).data === true;
 });
 
 export async function requirePlatformAdmin() {
-  if (!(await isPlatformAdmin())) redirect("/");
+  const [, admin] = await Promise.all([requireMe(), isPlatformAdmin()]);
+  if (!admin) redirect("/sell");
 }

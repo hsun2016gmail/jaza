@@ -8,15 +8,20 @@ import { SaleForm } from "./form";
 export const metadata: Metadata = { title: "البيع" };
 
 export default async function SellPage({ searchParams }: PageProps<"/sell">) {
-  const me = await requireMe();
-  if (sellingStopped(me.org)) return <Notice>ما تقدر تسجّل عمليات جديدة حالياً.</Notice>;
   const { branch: wanted } = await searchParams;
   const db = await createClient();
 
-  // قاعدة البيانات ترجع للكاشير فرعه فقط
-  const found = await db.from("branches").select("id, name").eq("active", true).order("name");
-  if (found.error) throw new Error(`تعذر قراءة الفروع: ${found.error.message}`);
-  const branches = found.data;
+  // رحلة وحدة لكل البيانات. قاعدة البيانات ترجع للكاشير فرعه وأسعاره فقط
+  const [me, found, services, barbers] = await Promise.all([
+    requireMe(),
+    db.from("branches").select("id, name").eq("active", true).order("name"),
+    db.from("services").select("id, name, price, own:branch_service_prices(branch_id, price)").eq("active", true).order("name"),
+    db.from("barbers").select("id, name, branch_id").eq("active", true).order("name"),
+  ]);
+  if (sellingStopped(me.org)) return <Notice>ما تقدر تسجّل عمليات جديدة حالياً.</Notice>;
+  const error = found.error ?? services.error ?? barbers.error;
+  if (error) throw new Error(`تعذر قراءة بيانات البيع: ${error.message}`);
+  const branches = found.data!;
   const branch = branches.find((b) => b.id === wanted) ?? branches[0];
   if (!branch) {
     return (
@@ -38,17 +43,12 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
     );
   }
 
-  const [services, barbers] = await Promise.all([
-    db
-      .from("services")
-      .select("id, name, price, own:branch_service_prices(price)")
-      .eq("active", true)
-      .eq("own.branch_id", branch.id)
-      .order("name"),
-    db.from("barbers").select("id, name").eq("active", true).eq("branch_id", branch.id).order("name"),
-  ]);
-  const error = services.error ?? barbers.error;
-  if (error) throw new Error(`تعذر قراءة الخدمات: ${error.message}`);
+  const team = barbers.data!.filter((b) => b.branch_id === branch.id);
+  const priced = services.data!.map((s) => ({
+    id: s.id,
+    name: s.name,
+    price: s.own.find((o) => o.branch_id === branch.id)?.price ?? s.price,
+  }));
 
   return (
     <>
@@ -67,17 +67,17 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
         </nav>
       )}
       <h1 className="text-xl font-bold">عملية جديدة في {branch.name}</h1>
-      {services.data!.length === 0 || barbers.data!.length === 0 ? (
+      {priced.length === 0 || team.length === 0 ? (
         <Notice>
-          {services.data!.length === 0 ? "ما فيه خدمات مضافة." : "ما فيه حلاق مضاف لهذا الفرع."}{" "}
+          {priced.length === 0 ? "ما فيه خدمات مضافة." : "ما فيه حلاق مضاف لهذا الفرع."}{" "}
           {me.role === "owner" ? "أضفها من الإدارة ثم ارجع للبيع." : "اطلب من المالك إضافتها."}
         </Notice>
       ) : (
         <SaleForm
           key={branch.id}
           branchId={branch.id}
-          services={services.data!.map((s) => ({ id: s.id, name: s.name, price: s.own[0]?.price ?? s.price }))}
-          barbers={barbers.data!}
+          services={priced}
+          barbers={team}
         />
       )}
     </>

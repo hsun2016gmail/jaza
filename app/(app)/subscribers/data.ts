@@ -18,8 +18,8 @@ export type Subscriber = {
 };
 
 export async function getSubscribers(): Promise<Subscriber[]> {
-  await requirePlatformAdmin();
-  const { data, error } = await (await createClient()).rpc("list_subscribers");
+  const db = await createClient();
+  const [{ data, error }] = await Promise.all([db.rpc("list_subscribers"), requirePlatformAdmin()]);
   if (error) throw new Error(`تعذر قراءة المشتركين: ${error.message}`);
   return data as Subscriber[];
 }
