@@ -8,6 +8,7 @@ export function Nav({ owner }: { owner: boolean }) {
   const links = [
     { href: "/sell", name: "البيع" },
     { href: "/receipts", name: "الإيصالات" },
+    { href: "/report", name: "التقرير" },
     ...(owner ? [{ href: "/manage", name: "الإدارة" }] : []),
   ];
   return (

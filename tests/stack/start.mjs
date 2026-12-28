@@ -106,6 +106,7 @@ try {
       PGRST_DB_URI: `postgres://authenticator@127.0.0.1:${DB}/postgres`,
       PGRST_DB_SCHEMAS: "public",
       PGRST_DB_ANON_ROLE: "anon",
+      PGRST_DB_MAX_ROWS: "1000", // نفس الوضع الافتراضي في Supabase
       PGRST_JWT_SECRET: readFileSync(join(dir, "jwks.json"), "utf8"),
       PGRST_SERVER_HOST: "127.0.0.1",
       PGRST_SERVER_PORT: String(REST),
@@ -168,7 +169,33 @@ try {
     join public.profiles p on p.branch_id = b.id and p.name = 'سالم';
     insert into public.sale_items select '00000000-0000-4000-8000-000000000001', id, name, 4000, 1 from public.services
     where name = 'قص شعر';
-    update public.branches set next_receipt_no = 2 where name = 'فرع العليا';`);
+    update public.branches set next_receipt_no = 2 where name = 'فرع العليا';
+
+    -- 15 يناير 2026: يوم ثابت لاختبار أرقام التقرير
+    insert into public.sales (org_id, branch_id, branch_name, receipt_no, barber_id, barber_name, cashier_id, cashier_name, payment, total,
+      business_day, request_id, created_at, voided_at, voided_by, voided_by_name, void_reason)
+    select b.org_id, b.id, b.name, 900000 + v.no, m.id, m.name, p.user_id, p.name, v.payment::public.payment_method, v.total,
+      private.business_day(b.org_id, v.at::timestamptz), gen_random_uuid(), v.at::timestamptz,
+      case when v.reason is not null then v.at::timestamptz end, case when v.reason is not null then p.user_id end,
+      case when v.reason is not null then p.name end, v.reason
+    from (values
+      (1, 'خالد', 'cash', 4000, '2026-01-15 17:00+03', null),
+      (2, 'خالد', 'card', 6500, '2026-01-15 18:00+03', null),
+      (3, 'ياسر', 'transfer', 2550, '2026-01-16 01:30+03', null), -- بعد منتصف الليل، من نفس يوم العمل
+      (4, 'ياسر', 'cash', 70000, '2026-01-15 19:00+03', 'خطأ في المبلغ'),
+      (5, 'رامي', 'cash', 5000, '2026-01-15 20:00+03', null),
+      (6, 'خالد', 'cash', 11100, '2026-01-16 05:30+03', null) -- يوم العمل التالي
+    ) v (no, barber, payment, total, at, reason)
+    join public.barbers m on m.name = v.barber join public.branches b on b.id = m.branch_id
+    join public.profiles p on p.branch_id = b.id and p.active;
+
+    -- 20 يناير 2026: يوم فيه أكثر من حد الأسطر لكل طلب
+    insert into public.barbers (org_id, branch_id, name) select org_id, id, 'حلاقهم' from public.branches where name = 'فرعهم';
+    insert into public.sales (org_id, branch_id, branch_name, receipt_no, barber_id, barber_name, cashier_id, cashier_name, payment, total, business_day, request_id, created_at)
+    select b.org_id, b.id, b.name, n, m.id, m.name, p.user_id, p.name, 'cash', 1000, '2026-01-20', gen_random_uuid(), '2026-01-20 18:00+03'
+    from generate_series(1, 1234) n, public.branches b join public.barbers m on m.branch_id = b.id
+    join public.profiles p on p.org_id = b.org_id and p.role = 'owner' where b.name = 'فرعهم';
+    update public.branches set next_receipt_no = 1235 where name = 'فرعهم';`);
 
   console.log(`Supabase المحلي جاهز
 SUPABASE_URL=http://localhost:${GATEWAY}
