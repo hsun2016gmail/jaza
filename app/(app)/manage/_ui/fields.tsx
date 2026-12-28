@@ -1,0 +1,63 @@
+import { useId } from "react";
+
+const control =
+  "mt-1 block min-h-12 w-full rounded-xl border border-line bg-white px-3 text-base font-normal";
+
+export function Field({
+  label,
+  hint,
+  ...input
+}: { label: string; hint?: string } & React.ComponentProps<"input">) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
+      <input autoComplete="off" {...input} id={id} aria-describedby={hint && `${id}-hint`} className={control} />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-sm text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export type Branch = { id: string; name: string; active: boolean };
+
+export function BranchSelect({ branches, value }: { branches: Branch[]; value?: string }) {
+  // الفرع الموقوف يظهر فقط إذا كان هو المختار حالياً
+  const options = branches.filter((b) => b.active || b.id === value);
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="font-medium">
+        الفرع
+      </label>
+      <select id={id} name="branch" defaultValue={value ?? ""} className={control}>
+        <option value="" disabled>
+          اختر الفرع
+        </option>
+        {options.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.name}
+            {!b.active && " (موقوف)"}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+export function ActiveBox({ active, hint }: { active: boolean; hint: string }) {
+  return (
+    <label className="flex min-h-11 items-start gap-3 font-medium">
+      <input type="checkbox" name="active" defaultChecked={active} className="mt-1 size-5 accent-action" />
+      <span>
+        مفعّل
+        <span className="block text-sm font-normal text-muted">{hint}</span>
+      </span>
+    </label>
+  );
+}

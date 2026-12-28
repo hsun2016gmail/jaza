@@ -29,3 +29,10 @@ export const requireMe = cache(async (): Promise<Me> => {
 
   return { ...data, userId: auth.claims.sub } as unknown as Me;
 });
+
+/** للشاشات والأوامر الخاصة بالمالك. الكاشير يرجع للصفحة الرئيسية. */
+export async function requireOwner() {
+  const me = await requireMe();
+  if (me.role !== "owner") redirect("/");
+  return me;
+}

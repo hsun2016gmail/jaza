@@ -1,6 +1,6 @@
 // انظر README.md في نفس المجلد.
 import { execFileSync, spawn } from "node:child_process";
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { chownSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
@@ -12,6 +12,7 @@ if (!BIN) throw new Error("STACK_BIN ناقص. انظر tests/stack/README.md");
 const PG = process.env.PG_BIN ?? execFileSync("pg_config", ["--bindir"], { encoding: "utf8" }).trim();
 const [GATEWAY, DB, AUTH, REST] = [54321, 54322, 54323, 54324];
 const KEY = "sb_publishable_local";
+const SECRET = "sb_secret_local"; // محلي فقط، ما يفتح أي مشروع حقيقي
 const PASSWORD = "jaza-test-1";
 
 const dir = mkdtempSync(join(tmpdir(), "jaza-stack-"));
@@ -112,14 +113,19 @@ try {
   });
   await until("postgrest", async () => (await fetch(`http://127.0.0.1:${REST}/`)).status < 500);
 
-  // بوابة بنفس روابط Supabase: ترفض أي طلب بدون المفتاح العام
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const claims = `${b64({ alg: "ES256", kid: "local", typ: "JWT" })}.${b64({ role: "service_role", exp: Math.floor(Date.now() / 1000) + 86400 })}`;
+  const service = `${claims}.${sign("sha256", Buffer.from(claims), { key: privateKey, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
+
+  // بوابة بنفس روابط Supabase: ترفض أي طلب بدون مفتاح، وتعطي المفتاح السري دور service_role
   http
     .createServer((req, res) => {
       const m = req.url.match(/^\/(auth|rest)\/v1(\/.*)$/);
       const open = m && m[2].startsWith("/.well-known/");
-      if (!m || (!open && req.headers.apikey !== KEY)) return res.writeHead(401).end();
+      if (!m || (!open && ![KEY, SECRET].includes(req.headers.apikey))) return res.writeHead(401).end();
       const headers = { ...req.headers };
       if (headers.authorization === `Bearer ${KEY}`) delete headers.authorization;
+      if (headers.apikey === SECRET) headers.authorization = `Bearer ${service}`;
       const up = http.request({ host: "127.0.0.1", port: m[1] === "auth" ? AUTH : REST, path: m[2], method: req.method, headers }, (r) => {
         res.writeHead(r.statusCode, r.headers);
         r.pipe(res);
@@ -148,7 +154,8 @@ try {
 
   console.log(`Supabase المحلي جاهز
 SUPABASE_URL=http://localhost:${GATEWAY}
-SUPABASE_PUBLISHABLE_KEY=${KEY}`);
+SUPABASE_PUBLISHABLE_KEY=${KEY}
+SUPABASE_SECRET_KEY=${SECRET}`);
 } catch (e) {
   console.error(e.stderr?.toString() || e);
   stop(1);

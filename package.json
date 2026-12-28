@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test",
     "test:db": "node --test tests/db/*.test.mjs",
-    "stack": "node tests/stack/start.mjs"
+    "stack": "node tests/stack/start.mjs",
+    "test:unit": "node --test tests/unit/*.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

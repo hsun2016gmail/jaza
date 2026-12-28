@@ -8,7 +8,7 @@
 
 ```bash
 npm install
-cp .env.example .env.local   # ثم عبّي القيمتين من مشروع Supabase
+cp .env.example .env.local   # ثم عبّي القيم من مشروع Supabase
 npm run dev
 ```
 
@@ -19,6 +19,7 @@ npm run dev
 ```bash
 npm run lint
 npm run typecheck
+npm run test:unit
 npm run test:db    # قاعدة البيانات والصلاحيات، بدون أي تجهيز
 npm run build
 npm run test:e2e   # بعد البناء، ويحتاج Supabase المحلي: tests/stack/README.md
@@ -29,7 +30,7 @@ npm run test:e2e   # بعد البناء، ويحتاج Supabase المحلي: t
 - [x] 1. الأساس: مشروع عربي RTL للجوال
 - [x] 2. قاعدة البيانات وصلاحيات RLS
 - [x] 3. الدخول بدور المالك والكاشير
-- [ ] 4. إدارة الفروع والخدمات والأسعار والحلاقين والكاشيرات
+- [x] 4. إدارة الفروع والخدمات والأسعار والحلاقين والكاشيرات
 - [ ] 5. شاشة البيع والإيصال
 - [ ] 6. إلغاء العملية بسبب
 - [ ] 7. التقرير اليومي

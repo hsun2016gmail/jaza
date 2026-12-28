@@ -1,13 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function login(page: Page, name: string, password = "jaza-test-1") {
-  await page.goto("/login");
-  await page.getByLabel("البريد").fill(`${name}@example.com`);
-  await page.getByLabel("كلمة المرور").fill(password);
-  await page.getByRole("button", { name: "دخول" }).click();
-}
-const fits = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+import { expect, test } from "@playwright/test";
+import { fits, login } from "./helpers";
 
 test("غير المسجل يتحول لصفحة الدخول، وهي عربية من اليمين", async ({ page }) => {
   await page.goto("/");
@@ -20,7 +12,7 @@ test("غير المسجل يتحول لصفحة الدخول، وهي عربية
 test("المالك يشوف كل فروعه، ولا يشوف فروع غيره", async ({ page }) => {
   await login(page, "owner");
   await expect(page.getByText("أبو فهد، المالك")).toBeVisible();
-  await expect(page.getByRole("listitem")).toHaveText(["فرع العليا", "فرع النرجس"]);
+  await expect(page.getByRole("list", { name: "الفروع" }).getByRole("listitem")).toHaveText(["فرع العليا", "فرع النرجس"]);
   expect(await fits(page)).toBe(true);
 });
 
@@ -31,7 +23,7 @@ for (const [name, title, branch] of [
   test(`${name} يدخل على فرعه فقط`, async ({ page }) => {
     await login(page, name);
     await expect(page.getByText(title)).toBeVisible();
-    await expect(page.getByRole("listitem")).toHaveText([branch]);
+    await expect(page.getByRole("list", { name: "الفروع" }).getByRole("listitem")).toHaveText([branch]);
   });
 }
 

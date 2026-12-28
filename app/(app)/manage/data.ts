@@ -1,0 +1,50 @@
+import "server-only";
+import { notFound } from "next/navigation";
+import { requireOwner } from "@/lib/auth";
+import { createClient } from "@/lib/supabase";
+import type { Branch } from "./_ui/fields";
+
+function rows<T>({ data, error }: { data: unknown; error: { message: string } | null }): T[] {
+  if (error) throw new Error(`تعذر قراءة البيانات: ${error.message}`);
+  return data as T[];
+}
+
+/** يقرأ جدولاً باسم المالك، فتحدد RLS المنشأة. */
+async function read<T>(table: string, columns: string) {
+  await requireOwner();
+  const db = await createClient();
+  return rows<T>(
+    await db.from(table).select(columns).order("active", { ascending: false }).order("name"),
+  );
+}
+
+export type Service = {
+  id: string;
+  name: string;
+  price: number;
+  active: boolean;
+  prices: { branch_id: string; price: number }[];
+};
+export type Barber = { id: string; name: string; active: boolean; branch: { id: string; name: string } };
+export type Cashier = Barber;
+
+export const getBranches = () => read<Branch>("branches", "id, name, active");
+export const getServices = () =>
+  read<Service>("services", "id, name, price, active, prices:branch_service_prices(branch_id, price)");
+export const getBarbers = () => read<Barber>("barbers", "id, name, active, branch:branches(id, name)");
+export async function getCashiers() {
+  await requireOwner();
+  const db = await createClient();
+  return rows<Cashier>(
+    await db
+      .from("profiles")
+      .select("id:user_id, name, active, branch:branches(id, name)")
+      .eq("role", "cashier")
+      .order("active", { ascending: false })
+      .order("name"),
+  );
+}
+
+export function pick<T extends { id: string }>(list: T[], id: string): T {
+  return list.find((x) => x.id === id) ?? notFound();
+}
