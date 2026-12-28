@@ -6,13 +6,14 @@ import { businessDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
 import { PAYMENTS, formatTime, type Sale } from "@/lib/sales";
 import { createClient } from "@/lib/supabase";
+import { CameraTime, type Camera } from "../../report/camera";
 import { PrintButton } from "./print-button";
 import { SendReceipt } from "./send";
 import { VoidForm } from "./void-form";
 
 export const metadata: Metadata = { title: "إيصال" };
 
-type Receipt = Sale & { items: { service_name: string; price: number; qty: number }[] };
+type Receipt = Sale & { branch: Camera | null; items: { service_name: string; price: number; qty: number }[] };
 
 export default async function ReceiptPage({ params, searchParams }: PageProps<"/receipts/[id]">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
@@ -20,7 +21,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const db = await createClient();
   const [me, { data, error }] = await Promise.all([
     requireMe(),
-    db.from("sales").select("*, items:sale_items(service_name, price, qty)").eq("id", id).maybeSingle(),
+    db.from("sales").select("*, items:sale_items(service_name, price, qty), branch:branches(*)").eq("id", id).maybeSingle(),
   ]);
   if (error) throw new Error(`تعذر قراءة الإيصال: ${error.message}`);
   if (!data) notFound(); // غير موجود، أو من فرع ما يحق للمستخدم يشوفه
@@ -88,6 +89,13 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
         </Link>
         <PrintButton />
       </div>
+      {me.role === "owner" && (
+        <section aria-label="وقت الكاميرا" className="mt-4 rounded-2xl border border-line bg-white p-4 print:hidden">
+          <h2 className="font-bold">وقت الكاميرا</h2>
+          <CameraTime label="التسجيل" at={sale.created_at} zone={me.org.timezone} camera={sale.branch} />
+          {sale.voided_at && <CameraTime label="الإلغاء" at={sale.voided_at} zone={me.org.timezone} camera={sale.branch} />}
+        </section>
+      )}
       <SendReceipt text={text} />
       {canVoid && <VoidForm id={sale.id} />}
       {!canVoid && !sale.voided_at && (

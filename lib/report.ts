@@ -9,6 +9,7 @@ export type ReportSale = {
   barber_name: string;
   payment: Payment;
   total: number;
+  created_at: string;
   voided_at: string | null;
   voided_by_name: string | null;
   void_reason: string | null;

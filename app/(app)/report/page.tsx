@@ -3,35 +3,15 @@ import Link from "next/link";
 import { requireMe } from "@/lib/auth";
 import { addDays, businessDay, formatDay, isDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
-import { summarize, type ReportSale, type Summary } from "@/lib/report";
+import { DEFAULT_GAP, reviewItems } from "@/lib/review";
+import { summarize, type Summary } from "@/lib/report";
 import { PAYMENTS, type Payment } from "@/lib/sales";
 import { createClient } from "@/lib/supabase";
 import { reportText, whatsappLink } from "@/lib/whatsapp";
+import { readSales } from "./data";
 import { DayPicker } from "./day-picker";
 
 export const metadata: Metadata = { title: "التقرير اليومي" };
-
-/** Supabase يحدد عدد الأسطر لكل طلب، فنقرأ لين تخلص عشان ما ينقص الإجمالي. */
-async function readSales(day: string) {
-  const db = await createClient();
-  const sales: ReportSale[] = [];
-  for (;;) {
-    const { data, error, count } = await db
-      .from("sales")
-      .select(
-        "id, branch_id, branch_name, receipt_no, barber_id, barber_name, payment, total, voided_at, voided_by_name, void_reason",
-        { count: "exact" },
-      )
-      .eq("business_day", day)
-      .order("branch_id")
-      .order("receipt_no") // رقم الإيصال يزيد دائماً، فبيع جديد أثناء القراءة ما يزيح الأسطر داخل فرعه
-      .range(sales.length, sales.length + 999)
-      .overrideTypes<ReportSale[], { merge: false }>();
-    if (error) throw new Error(`تعذر قراءة العمليات: ${error.message}`);
-    sales.push(...data);
-    if (data.length === 0 || sales.length >= (count ?? Infinity)) return sales;
-  }
-}
 
 export default async function ReportPage({ searchParams }: PageProps<"/report">) {
   const query = await searchParams;
@@ -57,6 +37,11 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
     parts.unshift({ key: "all", title, summary: summarize(sales), main: true });
   }
 
+  const flagged = branches.reduce((n, b) => {
+    const { voids, gaps } = reviewItems(b.sales, DEFAULT_GAP);
+    return n + voids.length + gaps.length;
+  }, 0);
+
   return (
     <>
       <h1 className="text-xl font-bold">التقرير اليومي</h1>
@@ -77,6 +62,14 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
       >
         إرسال التقرير بالواتساب
       </a>
+      {me.role === "owner" && (
+        <Link
+          href={`/report/review?day=${day}`}
+          className="mt-2 grid min-h-12 place-items-center rounded-xl border border-line bg-white px-6 font-medium text-action sm:ms-2 sm:inline-grid"
+        >
+          قائمة المراجعة ({flagged})
+        </Link>
+      )}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         {parts.map(({ key, ...part }) => (
           <Report key={key} {...part} />

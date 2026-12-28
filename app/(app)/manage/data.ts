@@ -29,7 +29,7 @@ export type Service = {
 export type Barber = { sells?: boolean; id: string; name: string; active: boolean; branch: { id: string; name: string } };
 export type Cashier = Omit<Barber, "sells">;
 
-export const getBranches = () => read<Branch>("branches", "id, name, active");
+export const getBranches = () => read<Branch>("branches", "*");
 export const getServices = () =>
   read<Service>("services", "id, name, price, active, prices:branch_service_prices(branch_id, price)");
 export const getBarbers = () => read<Barber>("barbers", "*, branch:branches(id, name)");

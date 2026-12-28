@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { createAdminClient, createLogin, deleteLogin, setPassword } from "@/lib/admin";
 import { requireOwner } from "@/lib/auth";
-import { parsePrice } from "@/lib/money";
+import { latinDigits, parsePrice } from "@/lib/money";
 import { createClient } from "@/lib/supabase";
 import type { FormState } from "./_ui/form";
 import { getBranches, getCashiers } from "./data";
@@ -41,10 +41,21 @@ export async function saveBranch(id: string | null, _: FormState, form: FormData
   const named = nameOf(form);
   if (named.error !== undefined) return fail(named.error);
 
+  const camera: { camera_name?: string; camera_offset_minutes?: number } = {};
+  if (form.has("camera")) {
+    const clock = text(form, "clock");
+    const minutes = clock === "exact" ? 0 : Number(latinDigits(text(form, "minutes")) || NaN);
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 720 || (clock !== "exact" && minutes === 0)) {
+      return fail("اكتب فرق ساعة الكاميرا بالدقائق، مثل 3");
+    }
+    camera.camera_name = text(form, "camera").slice(0, 60);
+    camera.camera_offset_minutes = clock === "behind" ? -minutes : minutes;
+  }
+
   const db = await createClient();
   const error = problem(
     id
-      ? await db.from("branches").update({ name: named.name, active: form.has("active") }).eq("id", id).select("id")
+      ? await db.from("branches").update({ name: named.name, active: form.has("active"), ...camera }).eq("id", id).select("id")
       : await db.from("branches").insert({ org_id: me.org.id, name: named.name }).select("id"),
   );
   if (error) return fail(error);

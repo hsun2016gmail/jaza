@@ -53,7 +53,14 @@ export function Select({
   );
 }
 
-export type Branch = { id: string; name: string; active: boolean };
+export type Branch = {
+  id: string;
+  name: string;
+  active: boolean;
+  /** غير موجودة لين يتشغّل ملف المراجعة في قاعدة البيانات */
+  camera_name?: string;
+  camera_offset_minutes?: number;
+};
 
 export function BranchSelect({ branches, value }: { branches: Branch[]; value?: string }) {
   // الفرع الموقوف يظهر فقط إذا كان هو المختار حالياً

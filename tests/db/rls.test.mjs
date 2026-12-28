@@ -512,3 +512,24 @@ test("ملف الحسابات آمن لو تشغّل مرتين", async () => {
   assert.deepEqual(await report("2023-02-01"), before);
   assert.equal((await as(U.cashier1, "select * from payroll")).length, 0);
 });
+
+test("المراجعة والكاميرا: للمالك فقط، وكل منشأة لحالها، والملف آمن لو تكرر", async () => {
+  const key = `void:${randomUUID()}`;
+  const mark = (user, org = X.org, k = key) => as(user, "insert into review_marks (org_id, item_key, note) values ($1, $2, 'تمام')", [org, k]);
+  await mark(U.owner);
+  await assert.rejects(mark(U.owner), /review_marks_pkey/);
+  await assert.rejects(mark(U.owner, X.org, "x"), /check constraint/);
+  await assert.rejects(mark(U.owner, X.org2), rls);
+  for (const u of [U.cashier1, U.stopped, U.stranger, U.otherOwner]) {
+    await assert.rejects(mark(u, X.org, `gap:${randomUUID()}`), rls);
+    assert.equal((await as(u, "select * from review_marks")).length, 0);
+    assert.equal((await as(u, "delete from review_marks")).affected, 0);
+    assert.equal((await as(u, "update branches set camera_name = 'x' where id = $1", [X.b1])).affected, 0);
+  }
+  await assert.rejects(as(null, "select * from review_marks", [], "anon"), denied);
+  assert.equal((await as(U.owner, "update branches set camera_name = 'كاميرا 2', camera_offset_minutes = -3 where id = $1", [X.b1])).affected, 1);
+  await assert.rejects(as(U.owner, "update branches set next_receipt_no = 1"), denied);
+  await db.exec(read("../../supabase/migrations/20261228400000_review.sql"));
+  assert.equal((await as(U.owner, "select camera_offset_minutes o from branches where id = $1", [X.b1]))[0].o, -3);
+  assert.equal((await as(U.owner, "delete from review_marks")).affected, 1);
+});
