@@ -34,7 +34,7 @@ npm run test:e2e   # بعد البناء، ويحتاج Supabase المحلي: t
 - [x] 5. شاشة البيع والإيصال
 - [x] 6. إلغاء العملية بسبب
 - [x] 7. التقرير اليومي
-- [ ] 8. تطبيق PWA واختبار كامل
+- [x] 8. تطبيق PWA واختبار كامل
 
 ## ملاحظة
 
@@ -55,3 +55,7 @@ select private.setup_organization(
 ```
 
 4. من Authentication ثم Sign In / Providers أوقف **Allow new users to sign up**، فما ينشئ أحد حساباً بنفسه.
+
+## النشر للتجربة على Netlify
+
+الإعدادات في `netlify.toml`. الفرع `cashier-mvp`، والمتغيرات الثلاثة من `.env.example` تنضاف في إعدادات الموقع هناك، ولا تنكتب في المستودع.

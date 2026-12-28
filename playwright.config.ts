@@ -4,7 +4,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 15_000,
-  use: { actionTimeout: 4_000, baseURL: "http://localhost:3100", locale: "ar-SA", timezoneId: "Asia/Riyadh" },
+  use: { actionTimeout: 4_000, baseURL: "http://localhost:3100", locale: "ar-SA", timezoneId: "Asia/Riyadh", serviceWorkers: "block" },
   projects: [
     { name: "phone", use: { viewport: { width: 360, height: 740 }, hasTouch: true } },
     { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },

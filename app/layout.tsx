@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Alexandria } from "next/font/google";
 import "./globals.css";
+import { ServiceWorker } from "./service-worker";
 
 const alexandria = Alexandria({
   subsets: ["arabic", "latin"],
@@ -11,14 +12,19 @@ export const metadata: Metadata = {
   title: { default: "كاشير جازة", template: "%s | كاشير جازة" },
   description: "كاشير لصالونات الحلاقة بأكثر من فرع",
   robots: { index: false },
+  appleWebApp: { capable: true, title: "جازة", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: "#ff6b00" };
+export const viewport: Viewport = { themeColor: "#ff6b00", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl" className={alexandria.variable}>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        {children}
+        <ServiceWorker />
+      </body>
     </html>
   );
 }
