@@ -13,8 +13,8 @@ export default async function SubscribersPage() {
     <List
       title="المشتركون"
       href="/subscribers"
-      add="أضف صالوناً"
-      empty="ما فيه مشتركون بعد. أضف أول صالون يجرّب النظام."
+      add="أضف مشتركاً"
+      empty="ما فيه مشتركون بعد. أضف أول منشأة تجرّب النظام."
       rows={subscribers.map((s) => ({
         id: s.id,
         title: s.name,

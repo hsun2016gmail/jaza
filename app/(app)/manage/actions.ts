@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createAdminClient, createLogin, deleteLogin, setPassword } from "@/lib/admin";
 import { requireOwner } from "@/lib/auth";
+import { isActivity } from "@/lib/activity";
 import { latinDigits, parsePrice } from "@/lib/money";
 import { createClient } from "@/lib/supabase";
 import type { FormState } from "./_ui/form";
@@ -103,8 +104,8 @@ export async function saveService(id: string | null, _: FormState, form: FormDat
     console.error("branch prices failed", results);
     return fail(
       id
-        ? "انحفظت الخدمة، لكن أسعار الفروع ما انحفظت كلها. اضغط حفظ مرة ثانية"
-        : "انضافت الخدمة، لكن أسعار الفروع ما انحفظت. افتحها من القائمة وأكمل الأسعار",
+        ? "انحفظ السعر الأساسي، لكن أسعار الفروع ما انحفظت كلها. اضغط حفظ مرة ثانية"
+        : "انضافت للقائمة، لكن أسعار الفروع ما انحفظت. افتحها من القائمة وأكمل الأسعار",
     );
   }
   redirect("/manage/services");
@@ -195,4 +196,24 @@ export async function saveCashier(id: string, _: FormState, form: FormData): Pro
   );
   if (error) return fail(error);
   redirect("/manage/cashiers");
+}
+
+export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireOwner();
+  const named = nameOf(form);
+  if (named.error !== undefined) return fail(named.error);
+  const activity = text(form, "activity");
+  if (!isActivity(activity)) return fail("اختر النشاط");
+  const discount = latinDigits(text(form, "discount")).replace(/[%٪\s]/g, "") || "0";
+  if (!/^\d{1,3}$/.test(discount) || +discount > 100) return fail("اكتب أقصى خصم بين 0 و100");
+  const db = await createClient();
+  const error = problem(
+    await db
+      .from("organizations")
+      .update({ name: named.name, activity, cashier_max_discount: +discount, sell_without_worker: form.has("without") })
+      .eq("id", me.org.id)
+      .select("id"),
+  );
+  if (error) return fail(error);
+  redirect("/manage/services");
 }

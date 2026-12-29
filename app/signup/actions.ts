@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createAdminClient, createLogin, deleteLogin, WEAK } from "@/lib/admin";
+import { isActivity } from "@/lib/activity";
 import { createClient } from "@/lib/supabase";
 import { whatsappNumber } from "@/lib/whatsapp";
 import type { FormState } from "../(app)/manage/_ui/form";
@@ -20,7 +21,9 @@ async function visitor() {
 
 export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const [salon, owner] = [text(form, "salon"), text(form, "owner")];
-  if (!salon) return { error: "اكتب اسم الصالون" };
+  const activity = text(form, "activity");
+  if (!isActivity(activity)) return { error: "اختر نشاطك" };
+  if (!salon) return { error: "اكتب اسم المنشأة" };
   if (!owner) return { error: "اكتب اسمك" };
   if (salon.length > 100 || owner.length > 100) return { error: "فيه اسم طويل، اختصره" };
   const phone = whatsappNumber(text(form, "phone"));
@@ -41,7 +44,7 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, "email");
   const account = await createLogin(email, password);
   if ("error" in account) return account;
-  const { error } = await admin.rpc("finish_signup", {
+  const { data: org, error } = await admin.rpc("finish_signup", {
     p_user_id: account.id,
     p_org: salon,
     p_owner: owner,
@@ -49,9 +52,12 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   });
   if (error) {
     console.error("finish_signup failed", error.code, error.message);
-    await deleteLogin(account.id); // ما نترك حساباً بدون صالون
+    await deleteLogin(account.id); // ما نترك حساباً بدون منشأة
     return { error: FAILED };
   }
+  // النشاط يغيّر الكلمات فقط، ويقدر المالك يعدّله من الإعدادات، فما نلغي التسجيل لو فشل
+  const chosen = await admin.from("organizations").update({ activity, sell_without_worker: activity === "cafe" }).eq("id", org);
+  if (chosen.error) console.error("signup activity failed", chosen.error.code, chosen.error.message);
   const session = await (await createClient()).auth.signInWithPassword({ email, password });
   redirect(session.error ? "/login" : "/sell");
 }

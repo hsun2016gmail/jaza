@@ -13,6 +13,10 @@ type Person = {
     day_start_hour: number;
     trial_last_day?: string | null;
     suspended?: boolean;
+    /** الثلاثة غير موجودة لين يتشغّل ملف أنشطة الخدمات */
+    activity?: string;
+    sell_without_worker?: boolean;
+    cashier_max_discount?: number;
   };
 };
 export type Me =
@@ -53,7 +57,7 @@ export async function requireOwner() {
   return me;
 }
 
-/** مدير النظام: يضيف الصالونات المشتركة. ما له صلاحية على مبيعاتها. */
+/** مدير النظام: يضيف المنشآت المشتركة. ما له صلاحية على مبيعاتها. */
 export const isPlatformAdmin = cache(async () => {
   return (await (await createClient()).rpc("is_platform_admin")).data === true;
 });

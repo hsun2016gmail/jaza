@@ -9,13 +9,13 @@ import report from "./_landing/report.webp";
 import sell from "./_landing/sell.webp";
 import { Logo } from "./logo";
 
-const DESCRIPTION = "سجّل البيع، واعرف مبيعات كل حلاق، وتابع فروعك من جوالك. تجربة مجانية 14 يوماً.";
+const DESCRIPTION = "سجّل البيع، واعرف مبيعات كل موظف، وتابع فروعك من جوالك. تجربة مجانية 14 يوماً.";
 
 export const metadata: Metadata = {
-  title: { absolute: "كاشير جازة لصالونات الحلاقة" },
+  title: { absolute: "كاشير جازة للكوفيهات ومحلات الخدمات" },
   description: DESCRIPTION,
   openGraph: {
-    title: "كاشير جازة لصالونات الحلاقة",
+    title: "كاشير جازة للكوفيهات ومحلات الخدمات",
     description: DESCRIPTION,
     locale: "ar_SA",
     images: [{ url: "/icon-512.png", width: 512, height: 512 }],
@@ -23,10 +23,11 @@ export const metadata: Metadata = {
 };
 
 const FEATURES = [
-  ["بيع سريع", "الخدمة، ثم الحلاق، ثم كاش أو شبكة أو تحويل. والإجمالي ينحسب لحاله."],
-  ["كم باع كل حلاق اليوم؟", "تقرير يومي لكل فرع، وفيه مبيعات كل حلاق والكاش والشبكة والتحويل."],
+  ["بيع سريع", "الخدمة أو المنتج، ثم الموظف، ثم كاش أو شبكة أو تحويل. والإجمالي ينحسب لحاله."],
+  ["كم باع كل موظف اليوم؟", "تقرير يومي لكل فرع، وفيه مبيعات كل موظف والكاش والشبكة والتحويل."],
   ["أكثر من فرع", "السعر يختلف من فرع لفرع إذا تبغى. الكاشير يشوف فرعه، وأنت تشوف الكل."],
   ["ما ينحذف شيء", "العملية الغلط تنلغي بسبب مكتوب، ويبقى اسم من ألغاها ووقته."],
+  ["الرواتب والمصاريف", "راتب ونسبة لكل موظف، وسلف وخصومات، وإيجار ومصاريف. ويطلع لك صافي الشهر."],
   ["إيصال بالواتساب", "ترسله للعميل أو تطبعه. وترسل تقرير اليوم لنفسك بضغطة."],
 ];
 
@@ -56,10 +57,10 @@ export default async function Landing() {
         <section className="mx-auto grid max-w-5xl items-center gap-8 px-4 pt-6 pb-12 md:grid-cols-2 md:pt-12">
           <div>
             <h1 className="text-4xl leading-snug font-bold text-balance sm:text-5xl sm:leading-snug">
-              كاشير صالونك من جوالك
+              كاشير محلك من جوالك
             </h1>
             <p className="mt-4 max-w-md text-lg leading-8 text-muted">
-              سجّل البيع، واعرف مبيعات كل حلاق، وتابع كل فروعك من مكان واحد.
+              للحلاقة والكوفيهات والمغاسل والصيانة والخياطة وغيرها. سجّل البيع، واعرف مبيعات كل موظف، وتابع كل فروعك.
             </p>
             <Link href="/signup" className={`mt-6 sm:inline-grid ${primary}`}>
               ابدأ تجربتك المجانية
@@ -69,14 +70,14 @@ export default async function Landing() {
           <div className="flex justify-center gap-3">
             <Image
               src={sell}
-              alt="شاشة البيع: الخدمات والحلاق وطريقة الدفع والإجمالي"
+              alt="شاشة البيع: الخدمات والموظف وطريقة الدفع والإجمالي، من صالون حلاقة"
               unoptimized
               priority
               className="h-auto w-[47%] max-w-60 rounded-2xl border border-line"
             />
             <Image
               src={report}
-              alt="التقرير اليومي: إجمالي الفرعين ومبيعات كل حلاق"
+              alt="التقرير اليومي: إجمالي الفرعين ومبيعات كل موظف"
               unoptimized
               priority
               className="mt-10 h-auto w-[47%] max-w-60 self-start rounded-2xl border border-line"

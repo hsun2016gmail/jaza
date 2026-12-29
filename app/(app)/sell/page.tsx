@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { wordsOf } from "@/lib/activity";
 import { requireMe } from "@/lib/auth";
 import { createClient } from "@/lib/supabase";
 import { sellingStopped } from "@/lib/subscription";
@@ -21,6 +22,7 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
   if (sellingStopped(me.org)) return <Notice>ما تقدر تسجّل عمليات جديدة حالياً.</Notice>;
   const error = found.error ?? services.error ?? barbers.error;
   if (error) throw new Error(`تعذر قراءة بيانات البيع: ${error.message}`);
+  const words = wordsOf(me.org);
   const branches = found.data!;
   const branch = branches.find((b) => b.id === wanted) ?? branches[0];
   if (!branch) {
@@ -28,7 +30,7 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
       <Notice>
         {me.role === "owner" ? (
           <>
-            عشان تبدأ البيع: أضف فرعك، ثم الخدمات، ثم الحلاقين.
+            عشان تبدأ البيع: أضف فرعك، ثم {words.items}{!me.org.sell_without_worker && `، ثم ${words.all}`}.
             <Link
               href="/manage/branches/new"
               className="mt-3 grid min-h-12 place-items-center rounded-xl bg-action font-bold text-white"
@@ -69,9 +71,9 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
         </nav>
       )}
       <h1 className="text-xl font-bold">عملية جديدة في {branch.name}</h1>
-      {priced.length === 0 || team.length === 0 ? (
+      {priced.length === 0 || (team.length === 0 && !me.org.sell_without_worker) ? (
         <Notice>
-          {priced.length === 0 ? "ما فيه خدمات مضافة." : "ما فيه حلاق مضاف لهذا الفرع."}{" "}
+          {priced.length === 0 ? words.none : `ما فيه ${words.one} مضاف لهذا الفرع.`}{" "}
           {me.role === "owner" ? "أضفها من الإدارة ثم ارجع للبيع." : "اطلب من المالك إضافتها."}
         </Notice>
       ) : (
@@ -80,6 +82,9 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
           branchId={branch.id}
           services={priced}
           barbers={team}
+          words={words}
+          optional={!!me.org.sell_without_worker}
+          maxDiscount={me.org.cashier_max_discount === undefined ? 0 : me.role === "owner" ? 100 : me.org.cashier_max_discount}
         />
       )}
     </>

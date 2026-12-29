@@ -6,10 +6,12 @@ export type Sale = {
   branch_id: string;
   branch_name: string;
   receipt_no: number;
-  barber_name: string;
+  barber_name: string | null;
   cashier_name: string;
   payment: Payment;
+  /** بعد الخصم */
   total: number;
+  discount?: number;
   created_at: string;
   business_day: string;
   voided_at: string | null;

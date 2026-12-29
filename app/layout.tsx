@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   // عنوان الموقع من Netlify، لصورة المعاينة عند إرسال الرابط
   metadataBase: process.env.URL ? new URL(process.env.URL) : undefined,
   title: { default: "كاشير جازة", template: "%s | كاشير جازة" },
-  description: "كاشير لصالونات الحلاقة بأكثر من فرع",
+  description: "كاشير للحلاقة والكوفيهات ومحلات الخدمات بأكثر من فرع",
   robots: { index: false },
   appleWebApp: { capable: true, title: "جازة", statusBarStyle: "default" },
   formatDetection: { telephone: false },

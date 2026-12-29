@@ -9,10 +9,7 @@ export async function readSales(day: string) {
   for (;;) {
     const { data, error, count } = await db
       .from("sales")
-      .select(
-        "id, branch_id, branch_name, receipt_no, barber_id, barber_name, payment, total, created_at, voided_at, voided_by_name, void_reason",
-        { count: "exact" },
-      )
+      .select("*", { count: "exact" }) // كل الأعمدة، فيشتغل قبل ملف الخصم وبعده
       .eq("business_day", day)
       .order("branch_id")
       .order("receipt_no") // رقم الإيصال يزيد دائماً، فبيع جديد أثناء القراءة ما يزيح الأسطر داخل فرعه

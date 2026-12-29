@@ -59,6 +59,7 @@ select private.setup_organization(
 6. شغّل `supabase/migrations/20261228200000_signup.sql` لتفعيل التسجيل الذاتي من صفحة `/signup`. رقم واتساب خدمة العملاء في `lib/contact.ts`.
 7. شغّل `supabase/migrations/20261228300000_accounts.sql` لتفعيل «الحسابات»: المصاريف والإيجار ورواتب العمال ونسبهم وصافي الشهر.
 8. شغّل `supabase/migrations/20261228400000_review.sql` لتفعيل علامة «راجعتها» واسم كاميرا كل فرع في قائمة المراجعة.
+9. شغّل `supabase/migrations/20261229000000_services.sql` لتفعيل نشاط المنشأة والخصم والبيع بدون تحديد الموظف. الكلمات لكل نشاط في `lib/activity.ts`.
 
 ## النشر للتجربة على Netlify
 

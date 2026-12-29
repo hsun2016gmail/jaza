@@ -8,7 +8,7 @@ export default async function BarbersPage() {
       title="العمال"
       href="/manage/barbers"
       add="أضف عاملاً"
-      empty="أضف حلاقين كل فرع عشان تنسجل المبيعات بأسمائهم، وأي عامل له راتب."
+      empty="أضف موظفين كل فرع عشان تنسجل المبيعات بأسمائهم، وأي عامل له راتب."
       rows={barbers.map((b) => ({ id: b.id, title: b.name, note: b.sells === false ? `${b.branch.name}، ما يظهر في البيع` : b.branch.name, active: b.active }))}
     />
   );

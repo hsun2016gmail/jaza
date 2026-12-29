@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useState } from "react";
 import { voidSale } from "./actions";
 
-const COMMON = ["خطأ في الخدمة", "خطأ في طريقة الدفع", "العميل ألغى"];
+const COMMON = ["خطأ في الطلب", "خطأ في طريقة الدفع", "العميل ألغى"];
 
 export function VoidForm({ id }: { id: string }) {
   const [open, setOpen] = useState(false);

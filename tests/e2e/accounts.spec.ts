@@ -1,21 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { fits, login } from "./helpers";
-
-const API = "http://localhost:54321";
-const PASSWORD = "jaza-test-1";
-
-/** طلب للخادم المحلي بالمفتاح السري المحلي، لتجهيز بيانات شهر سابق ما تقدر الشاشات تسجّلها. */
-async function api(path: string, body: unknown, method = "POST") {
-  const r = await fetch(API + path, {
-    method,
-    headers: { apikey: "sb_secret_local", "content-type": "application/json", prefer: "return=representation" },
-    body: JSON.stringify(body),
-  });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`${path}: ${r.status} ${text}`);
-  return JSON.parse(text);
-}
+import { api, fits, login, PASSWORD } from "./helpers";
 
 const month = (n: number) => {
   const now = new Date(Date.now() + 3 * 3600e3 - 5 * 3600e3);

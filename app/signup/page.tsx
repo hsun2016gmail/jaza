@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isSignedIn } from "@/lib/auth";
-import { Field } from "../(app)/manage/_ui/fields";
+import { ACTIVITY_OPTIONS } from "@/lib/activity";
+import { Field, Select } from "../(app)/manage/_ui/fields";
 import { ActionForm } from "../(app)/manage/_ui/form";
 import { signup } from "./actions";
 
@@ -13,7 +14,8 @@ export default async function SignupPage() {
   return (
     <main className="px-4 py-8">
       <ActionForm title="تجربة مجانية 14 يوماً" action={signup} back="/" submit="ابدأ التجربة">
-        <Field label="اسم الصالون" name="salon" autoComplete="organization" />
+        <Select label="النشاط" name="activity" defaultValue="" options={[["", "اختر نشاطك"], ...ACTIVITY_OPTIONS]} />
+        <Field label="اسم المنشأة" name="salon" autoComplete="organization" />
         <Field label="اسمك" name="owner" autoComplete="name" />
         <Field label="جوالك" name="phone" type="tel" dir="ltr" autoComplete="tel" placeholder="05xxxxxxxx" />
         <Field label="بريدك" name="email" type="email" dir="ltr" autoComplete="username" hint="تدخل به النظام." />

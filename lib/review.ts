@@ -2,7 +2,7 @@ export type ReviewSale = {
   id: string;
   branch_id: string;
   receipt_no: number;
-  barber_name: string;
+  barber_name: string | null;
   total: number;
   created_at: string;
   voided_at: string | null;

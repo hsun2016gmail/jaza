@@ -31,7 +31,7 @@ const sell = (user, o = {}) =>
     o.total ?? 4000,
     o.key ?? randomUUID(),
   ]).then((r) => r[0]);
-const cancel = (user, id, reason = "خطأ في الخدمة") =>
+const cancel = (user, id, reason = "خطأ في الطلب") =>
   as(user, "select * from void_sale($1, $2)", [id, reason]).then((r) => r[0]);
 
 const denied = /permission denied/;
@@ -532,4 +532,43 @@ test("المراجعة والكاميرا: للمالك فقط، وكل منشأ
   await db.exec(read("../../supabase/migrations/20261228400000_review.sql"));
   assert.equal((await as(U.owner, "select camera_offset_minutes o from branches where id = $1", [X.b1]))[0].o, -3);
   assert.equal((await as(U.owner, "delete from review_marks")).affected, 1);
+});
+
+test("الخصم والبيع بدون موظف: حدود الكاشير والمالك، والطلب القديم يبقى شغالاً", async () => {
+  const sale = (user, { discount = 0, total = 4000 - discount, barber = X.barber1, key = randomUUID() } = {}) =>
+    as(user, "select * from create_sale($1, $2, 'cash', $3, $4, $5, $6)", [
+      X.b1, barber, JSON.stringify([{ service_id: X.cut, qty: 1 }]), total, key, discount,
+    ]).then((r) => r[0]);
+  const setting = (user, sql) => as(user, `update organizations set ${sql} where id = $1`, [X.org]);
+
+  assert.equal((await sell(U.cashier1)).discount, 0); // بدون p_discount
+  await assert.rejects(sale(U.cashier1, { discount: 1 }), /discount_not_allowed/);
+  assert.equal((await setting(U.cashier1, "cashier_max_discount = 100")).affected, 0);
+  await assert.rejects(setting(U.owner, "cashier_max_discount = 101"), /check constraint/);
+  await assert.rejects(setting(U.owner, "activity = 'x'"), /check constraint/);
+  await assert.rejects(setting(U.owner, "trial_last_day = null"), denied);
+  assert.equal((await setting(U.owner, "cashier_max_discount = 10, activity = 'repair'")).affected, 1);
+
+  const s = await sale(U.cashier1, { discount: 400 });
+  assert.deepEqual([s.total, s.discount], [3600, 400]);
+  await assert.rejects(sale(U.cashier1, { discount: 401 }), /discount_not_allowed/);
+  for (const discount of [-1, 4000, 5000]) await assert.rejects(sale(U.owner, { discount }), /invalid_discount/);
+  await assert.rejects(sale(U.owner, { discount: null, total: 4000 }), /invalid_discount/);
+  await assert.rejects(sale(U.owner, { discount: 400, total: 4000 }), /price_changed/);
+  assert.equal((await sale(U.owner, { discount: 3999 })).total, 1);
+
+  await assert.rejects(sale(U.owner, { barber: null }), /worker_required/);
+  await setting(U.owner, "sell_without_worker = true");
+  const none = await sale(U.cashier1, { barber: null });
+  assert.deepEqual([none.barber_id, none.barber_name], [null, null]);
+  await assert.rejects(sale(U.cashier1, { barber: X.barber2 }), /barber_unavailable/);
+  await assert.rejects(admin("update sales set discount = 0 where id = $1", [s.id]), /sale_is_immutable/);
+  assert.ok((await cancel(U.owner, none.id)).voided_at);
+  await assert.rejects(as(null, "select create_sale($1, $2, 'cash', '[]', 1, $1)", [X.b1, X.barber1], "anon"), denied);
+
+  const before = (await admin("select count(*)::int n from sales"))[0].n;
+  await db.exec(read("../../supabase/migrations/20261229000000_services.sql"));
+  assert.equal((await admin("select count(*)::int n from sales"))[0].n, before);
+  assert.equal((await as(U.owner, "select cashier_max_discount m from organizations"))[0].m, 10);
+  await sale(U.cashier1, { discount: 400 });
 });

@@ -14,7 +14,7 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim
 export async function addSubscriber(_: FormState, form: FormData): Promise<FormState> {
   await requirePlatformAdmin();
   const [name, owner] = [text(form, "name"), text(form, "owner")];
-  if (!name) return { error: "اكتب اسم الصالون" };
+  if (!name) return { error: "اكتب اسم المنشأة" };
   if (!owner) return { error: "اكتب اسم المالك" };
   if (name.length > 100 || owner.length > 100) return { error: "فيه اسم طويل، اختصره" };
   const days = latinDigits(text(form, "days"));
@@ -31,8 +31,8 @@ export async function addSubscriber(_: FormState, form: FormData): Promise<FormS
   });
   if (error) {
     console.error("add_subscriber failed", error.code, error.message);
-    await deleteLogin(login.id); // ما نترك حساباً بدون صالون
-    return { error: "ما انضاف الصالون. حاول مرة ثانية" };
+    await deleteLogin(login.id); // ما نترك حساباً بدون منشأة
+    return { error: "ما انضاف المشترك. حاول مرة ثانية" };
   }
   redirect("/subscribers");
 }
@@ -44,9 +44,9 @@ export async function saveSubscriber(id: string, _: FormState, form: FormData): 
 
   const password = String(form.get("password") ?? "");
   if (password) {
-    // القائمة ما فيها إلا ملاك الصالونات المشتركة، فما يتغيّر بها حساب غيرهم
+    // القائمة ما فيها إلا ملاك المنشآت المشتركة، فما يتغيّر بها حساب غيرهم
     const owner = (await getSubscribers()).find((s) => s.id === id)?.owner_id;
-    if (!owner) return { error: "هذا الصالون غير موجود" };
+    if (!owner) return { error: "هذا المشترك غير موجود" };
     const problem = await setPassword(owner, password);
     if (problem) return { error: problem };
   }

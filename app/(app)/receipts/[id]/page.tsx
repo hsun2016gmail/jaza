@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { wordsOf } from "@/lib/activity";
 import { requireMe } from "@/lib/auth";
 import { businessDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
@@ -28,6 +29,9 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const sale = data as Receipt;
   const time = formatTime(sale.created_at, me.org.timezone);
 
+  const words = wordsOf(me.org);
+  const discount = sale.discount ?? 0;
+
   const sameDay = sale.business_day === businessDay(new Date(), me.org.timezone, me.org.day_start_hour);
   const canVoid = !sale.voided_at && (me.role === "owner" || sameDay);
 
@@ -39,9 +43,10 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
     "",
     ...sale.items.map((i) => `${i.service_name} × ${i.qty}: ${formatPrice(i.price * i.qty)}`),
     "",
+    ...(discount ? [`الخصم: ${formatPrice(discount)}`] : []),
     `الإجمالي: ${formatPrice(sale.total)}`,
     `الدفع: ${PAYMENTS[sale.payment]}`,
-    `الحلاق: ${sale.barber_name}`,
+    ...(sale.barber_name ? [`${words.the}: ${sale.barber_name}`] : []),
   ].join("\n");
 
   return (
@@ -71,11 +76,17 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           ))}
         </dl>
         <dl className="py-2">
+          {discount > 0 && (
+            <>
+              <Line label="قبل الخصم" value={formatPrice(sale.total + discount)} />
+              <Line label="الخصم" value={formatPrice(discount)} />
+            </>
+          )}
           <div className="text-xl font-bold">
             <Line label="الإجمالي" value={formatPrice(sale.total)} />
           </div>
           <Line label="الدفع" value={PAYMENTS[sale.payment]} />
-          <Line label="الحلاق" value={sale.barber_name} />
+          {sale.barber_name && <Line label={words.the} value={sale.barber_name} />}
           <Line label="الكاشير" value={sale.cashier_name} />
         </dl>
         <p className="mt-2 text-center text-sm text-muted">هذا إيصال وليس فاتورة ضريبية</p>

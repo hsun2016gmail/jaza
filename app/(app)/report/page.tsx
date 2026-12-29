@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { wordsOf, type Words } from "@/lib/activity";
 import { requireMe } from "@/lib/auth";
 import { addDays, businessDay, formatDay, isDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
@@ -23,6 +24,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
     readSales(expected),
     db.from("branches").select("id, name, active").order("name"),
   ]);
+  const words = wordsOf(me.org);
   const today = businessDay(new Date(), me.org.timezone, me.org.day_start_hour);
   const day = isDay(query.day) && query.day <= today ? query.day : today;
   const sales = day === expected ? early : await readSales(day);
@@ -55,7 +57,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
         {formatDay(day)}
       </p>
       <a
-        href={whatsappLink(reportText(me.org.name, day, parts))}
+        href={whatsappLink(reportText(me.org.name, day, parts, words))}
         target="_blank"
         rel="noopener noreferrer"
         className="mt-3 grid min-h-12 place-items-center rounded-xl border border-line bg-white px-6 font-medium text-action sm:inline-grid"
@@ -72,7 +74,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
       )}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         {parts.map(({ key, ...part }) => (
-          <Report key={key} {...part} />
+          <Report key={key} words={words} {...part} />
         ))}
       </div>
       <p className="mt-4 text-sm text-muted">
@@ -94,7 +96,7 @@ function Step({ day, label }: { day: string; label: string }) {
   );
 }
 
-function Report({ title, summary: s, main }: { title: string; summary: Summary; main: boolean }) {
+function Report({ title, summary: s, main, words }: { title: string; summary: Summary; main: boolean; words: Words }) {
   return (
     <section
       aria-label={title}
@@ -113,12 +115,18 @@ function Report({ title, summary: s, main }: { title: string; summary: Summary; 
           </div>
         ))}
       </dl>
+      {s.discount > 0 && (
+        <p className="mt-2 flex justify-between gap-3 px-3 text-sm text-muted">
+          <span>خصومات (ناقصة من المبيعات)</span>
+          <span className="whitespace-nowrap">{formatPrice(s.discount)}</span>
+        </p>
+      )}
       {s.barbers.length > 0 && (
         <table className="mt-4 w-full">
-          <caption className="pb-1 text-start font-bold">مبيعات الحلاقين</caption>
+          <caption className="pb-1 text-start font-bold">مبيعات {words.all}</caption>
           <thead className="text-sm text-muted">
             <tr>
-              <th className="py-1 text-start font-normal">الحلاق</th>
+              <th className="py-1 text-start font-normal">{words.the}</th>
               <th className="py-1 text-center font-normal">العمليات</th>
               <th className="py-1 text-end font-normal">المبيعات</th>
             </tr>

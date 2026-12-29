@@ -6,7 +6,7 @@ test("من صفحة التعريف إلى أول فرع بدون تدخل أحد
   const id = Math.random().toString(36).slice(2, 8);
   const email = `${id}@example.com`;
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("كاشير صالونك من جوالك");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("كاشير محلك من جوالك");
   expect(await fits(page)).toBe(true);
   const contact = page.getByRole("link", { name: "اسألنا بالواتساب" });
   await expect(contact).toHaveAttribute("href", /^https:\/\/wa\.me\/9665\d{8}\?text=/);
@@ -15,7 +15,10 @@ test("من صفحة التعريف إلى أول فرع بدون تدخل أحد
   expect(await fits(page)).toBe(true);
 
   const start = () => page.getByRole("button", { name: "ابدأ التجربة" }).click();
-  const values = { "اسم الصالون": `صالون ${id}`, "اسمك": "فهد", "جوالك": "0501234567", "بريدك": email, "كلمة المرور": "first-pass-1" };
+  const values = { "اسم المنشأة": `صالون ${id}`, "اسمك": "فهد", "جوالك": "0501234567", "بريدك": email, "كلمة المرور": "first-pass-1" };
+  await start();
+  await expect(page.getByText("اختر نشاطك", { exact: true }).last()).toBeVisible();
+  await page.getByLabel("النشاط").selectOption({ label: "صيانة" });
   for (const [label, value] of Object.entries(values)) await page.getByLabel(label, { exact: true }).fill(value);
   for (const [label, wrong, message] of [
     ["جوالك", "123", "رقم الجوال غير صحيح"],
@@ -30,6 +33,7 @@ test("من صفحة التعريف إلى أول فرع بدون تدخل أحد
   await start();
   await expect(page.getByText("فهد، المالك")).toBeVisible();
   await expect(page.getByText("تجربة مجانية، آخر يوم:")).toBeVisible();
+  await expect(page.getByText("ثم الخدمات، ثم الفنيين")).toBeVisible(); // كلمات نشاطه
   await expect(page.getByRole("link", { name: "أضف فرعاً" })).toBeVisible();
   await expect(page.getByRole("link", { name: "المشتركون" })).toHaveCount(0);
   await page.goto("/");
@@ -62,8 +66,9 @@ test("التسجيل الآلي ينرفض، والشروط مفتوحة للك�
   await expect(page.getByRole("heading", { level: 1, name: "الشروط والخصوصية" })).toBeVisible();
   expect(await fits(page)).toBe(true);
   await page.goto("/signup");
-  for (const [label, value] of [["اسم الصالون", "آلي"], ["اسمك", "آلي"], ["جوالك", "0501234567"], ["بريدك", "bot@example.com"], ["كلمة المرور", "first-pass-1"]])
+  for (const [label, value] of [["اسم المنشأة", "آلي"], ["اسمك", "آلي"], ["جوالك", "0501234567"], ["بريدك", "bot@example.com"], ["كلمة المرور", "first-pass-1"]])
     await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByLabel("النشاط").selectOption("other");
   await page.locator('input[name="website"]').evaluate((el: HTMLInputElement) => (el.value = "http://spam.example"));
   await page.getByRole("button", { name: "ابدأ التجربة" }).click();
   await expect(page.getByText("ما اكتمل التسجيل")).toBeVisible();

@@ -1,5 +1,6 @@
 import { formatDay } from "./day";
 import { formatPrice, latinDigits } from "./money";
+import type { Words } from "./activity";
 import type { Summary } from "./report";
 import { PAYMENTS, type Payment } from "./sales";
 
@@ -14,14 +15,15 @@ export function whatsappNumber(input: string): string | null {
 
 export const whatsappLink = (text: string, number = "") => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 
-export function reportText(org: string, day: string, parts: { title: string; summary: Summary }[]): string {
+export function reportText(org: string, day: string, parts: { title: string; summary: Summary }[], words: Words): string {
   const blocks = parts.map(({ title, summary: s }) =>
     [
       `*${title}*`,
       `المبيعات: ${formatPrice(s.total)}`,
       `عدد العمليات: ${s.count}`,
       ...(Object.keys(PAYMENTS) as Payment[]).map((p) => `${PAYMENTS[p]}: ${formatPrice(s.payments[p])}`),
-      ...(s.barbers.length ? ["الحلاقون:", ...s.barbers.map((b) => `- ${b.name}: ${formatPrice(b.total)} (${b.count})`)] : []),
+      ...(s.discount ? [`الخصومات: ${formatPrice(s.discount)}`] : []),
+      ...(s.barbers.length ? [`${words.all}:`, ...s.barbers.map((b) => `- ${b.name}: ${formatPrice(b.total)} (${b.count})`)] : []),
       ...(s.voided.length ? [`ملغاة: ${s.voided.length}، بقيمة ${formatPrice(s.voidedTotal)}`] : []),
     ].join("\n"),
   );

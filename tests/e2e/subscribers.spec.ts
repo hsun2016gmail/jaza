@@ -15,8 +15,8 @@ test("صالون جديد بتجربة 14 يوماً، ثم الإيقاف وا�
   expect(await fits(page)).toBe(true); // خمس تبويبات على 360
   await page.getByRole("link", { name: "الإدارة" }).click();
   await page.getByRole("link", { name: "المشتركون" }).click();
-  await page.getByRole("link", { name: "أضف صالوناً" }).click();
-  await page.getByLabel("اسم الصالون").fill(name);
+  await page.getByRole("link", { name: "أضف مشتركاً" }).click();
+  await page.getByLabel("اسم المنشأة").fill(name);
   await page.getByLabel("اسم المالك").fill("سعد");
   await page.getByLabel("بريد المالك").fill("owner@example.com");
   await page.getByLabel("كلمة المرور").fill("first-pass-1");

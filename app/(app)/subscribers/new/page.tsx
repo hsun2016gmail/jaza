@@ -4,8 +4,8 @@ import { addSubscriber } from "../actions";
 
 export default function NewSubscriber() {
   return (
-    <ActionForm title="صالون جديد" action={addSubscriber} back="/subscribers">
-      <Field label="اسم الصالون" name="name" />
+    <ActionForm title="مشترك جديد" action={addSubscriber} back="/subscribers">
+      <Field label="اسم المنشأة" name="name" />
       <Field label="اسم المالك" name="owner" />
       <Field label="بريد المالك" name="email" type="email" dir="ltr" />
       <Field

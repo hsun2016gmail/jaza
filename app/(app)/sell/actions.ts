@@ -6,8 +6,11 @@ import { createClient } from "@/lib/supabase";
 const MESSAGES: Record<string, string> = {
   subscription_ended: STOPPED,
   price_changed: "تغيّر السعر الآن. راجع الإجمالي الجديد ثم أتمم البيع",
-  barber_unavailable: "هذا الحلاق لم يعد متاحاً في الفرع. اختر غيره",
-  service_unavailable: "فيه خدمة لم تعد متاحة. راجع الخدمات",
+  barber_unavailable: "هذا الموظف لم يعد متاحاً في الفرع. اختر غيره",
+  worker_required: "اختر الموظف. البيع بدون موظف غير مسموح",
+  discount_not_allowed: "الخصم أكثر من المسموح لك",
+  invalid_discount: "الخصم غير صحيح. راجعه",
+  service_unavailable: "بعض اللي اخترته لم يعد متاحاً. راجع القائمة",
   branch_inactive: "هذا الفرع موقوف حالياً",
   not_allowed: "ما عندك صلاحية البيع في هذا الفرع",
   invalid_sale: "بيانات العملية ناقصة. راجعها وحاول مرة ثانية",
@@ -15,10 +18,11 @@ const MESSAGES: Record<string, string> = {
 
 export type SaleInput = {
   branchId: string;
-  barberId: string;
+  barberId: string | null;
   payment: string;
   items: { service_id: string; qty: number }[];
   total: number;
+  discount: number;
   requestId: string;
 };
 /** stale: بيانات الشاشة قديمة وتحتاج تحديث */
@@ -35,6 +39,7 @@ export async function createSale(input: SaleInput): Promise<SaleResult> {
       p_items: input.items,
       p_expected_total: input.total,
       p_request_id: input.requestId,
+      ...(input.discount ? { p_discount: input.discount } : {}),
     })
     .single<{ id: string }>();
   if (!error) return { id: data.id };

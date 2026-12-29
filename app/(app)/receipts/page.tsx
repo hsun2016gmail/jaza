@@ -42,7 +42,8 @@ export default async function ReceiptsPage() {
                   {me.role === "owner" && `، ${s.branch_name}`}
                 </span>
                 <span className="block text-sm text-muted">
-                  {s.barber_name}، {PAYMENTS[s.payment]}، {formatTime(s.created_at, me.org.timezone)}
+                  {s.barber_name && `${s.barber_name}، `}
+                  {PAYMENTS[s.payment]}، {formatTime(s.created_at, me.org.timezone)}
                 </span>
               </span>
               <span className="shrink-0 text-end font-bold">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { wordsOf } from "@/lib/activity";
 import { requireOwner } from "@/lib/auth";
 import { businessDay, formatDay, isDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
@@ -94,7 +95,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/report/re
                   <span>{formatPrice(sale.total)}</span>
                 </p>
                 <p className="text-sm break-words text-muted">
-                  ألغاها {sale.voided_by_name}: {sale.void_reason}. الحلاق: {sale.barber_name}
+                  ألغاها {sale.voided_by_name}: {sale.void_reason}{sale.barber_name && `. ${wordsOf(me.org).the}: ${sale.barber_name}`}
                 </p>
                 <CameraTime label="التسجيل" at={sale.created_at} zone={me.org.timezone} camera={b} />
                 <CameraTime label="الإلغاء" at={sale.voided_at!} zone={me.org.timezone} camera={b} />

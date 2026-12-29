@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "كاشير جازة",
     short_name: "جازة",
-    description: "كاشير لصالونات الحلاقة بأكثر من فرع",
+    description: "كاشير للحلاقة والكوفيهات ومحلات الخدمات بأكثر من فرع",
     lang: "ar",
     dir: "rtl",
     start_url: "/sell",

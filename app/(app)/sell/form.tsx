@@ -3,25 +3,40 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { formatPrice } from "@/lib/money";
+import type { Words } from "@/lib/activity";
+import { discountOf, discountProblem, type Unit } from "@/lib/discount";
 import { PAYMENTS, type Payment } from "@/lib/sales";
 import { createSale } from "./actions";
 
 type Option = { id: string; name: string };
+const NONE: Option = { id: "none", name: "بدون تحديد" };
 const MAX = 20; // نفس حد قاعدة البيانات
 
 export function SaleForm({
   branchId,
   services,
   barbers,
+  words,
+  optional,
+  maxDiscount,
 }: {
   branchId: string;
   services: (Option & { price: number })[];
   barbers: Option[];
+  words: Words;
+  /** البيع بدون تحديد الموظف مسموح */
+  optional: boolean;
+  /** نسبة من 100. صفر = ما يظهر الخصم */
+  maxDiscount: number;
 }) {
+  const workers = optional ? [...barbers, NONE] : barbers;
   const router = useRouter();
   const [cart, setCart] = useState<Record<string, number>>({});
-  const [chosen, setChosen] = useState(barbers.length === 1 ? barbers[0].id : "");
+  const [chosen, setChosen] = useState(workers.length === 1 ? workers[0].id : "");
   const [payment, setPayment] = useState<Payment | "">("");
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const [discountText, setDiscountText] = useState("");
+  const [unit, setUnit] = useState<Unit>("amount");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   // نفس الرقم مع إعادة المحاولة فلا تتكرر العملية، ورقم جديد إذا تغيّرت العملية نفسها
@@ -29,8 +44,11 @@ export function SaleForm({
 
   // الأسعار من الصفحة دائماً، فإذا تحدّثت يتحدّث الإجمالي معها
   const items = services.filter((s) => cart[s.id]).map((s) => ({ ...s, qty: cart[s.id] }));
-  const total = items.reduce((sum, s) => sum + s.price * s.qty, 0);
-  const barber = barbers.some((b) => b.id === chosen) ? chosen : "";
+  const subtotal = items.reduce((sum, s) => sum + s.price * s.qty, 0);
+  const discount = discountOpen ? discountOf(discountText, unit, subtotal) : 0;
+  const problem = discountProblem(discount, subtotal, maxDiscount);
+  const total = problem ? subtotal : subtotal - discount!;
+  const barber = workers.some((b) => b.id === chosen) ? chosen : "";
 
   const change = (id: string, by: number) => {
     setError("");
@@ -40,11 +58,19 @@ export function SaleForm({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (pending) return;
-    if (!items.length) return setError("اختر خدمة واحدة على الأقل");
-    if (!barber) return setError("اختر الحلاق");
+    if (!items.length) return setError(words.pick);
+    if (!barber) return setError(`اختر ${words.the}`);
     if (!payment) return setError("اختر طريقة الدفع");
+    if (problem) return setError(problem);
 
-    const sale = { branchId, barberId: barber, payment, items: items.map((s) => ({ service_id: s.id, qty: s.qty })), total };
+    const sale = {
+      branchId,
+      barberId: barber === NONE.id ? null : barber,
+      payment,
+      items: items.map((s) => ({ service_id: s.id, qty: s.qty })),
+      total,
+      discount: discount!,
+    };
     const content = JSON.stringify(sale);
     if (request.current.content !== content) request.current = { content, id: crypto.randomUUID() };
     setError("");
@@ -64,7 +90,7 @@ export function SaleForm({
     <form onSubmit={submit} className="mt-4 flex flex-col gap-6 pb-32">
       <section aria-labelledby="services">
         <h2 id="services" className="font-bold">
-          الخدمة
+          {words.theItem}
         </h2>
         <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {services.map((s) => {
@@ -103,16 +129,18 @@ export function SaleForm({
         </ul>
       </section>
 
-      <Choices
-        title="الحلاق"
-        name="barber"
-        options={barbers}
-        value={barber}
-        onChange={(v) => {
-          setChosen(v);
-          setError("");
-        }}
-      />
+      {barbers.length > 0 && (
+        <Choices
+          title={words.the}
+          name="barber"
+          options={workers}
+          value={barber}
+          onChange={(v) => {
+            setChosen(v);
+            setError("");
+          }}
+        />
+      )}
       <Choices
         title="طريقة الدفع"
         name="payment"
@@ -123,6 +151,62 @@ export function SaleForm({
           setError("");
         }}
       />
+
+      {maxDiscount > 0 &&
+        (discountOpen ? (
+          <section aria-labelledby="discount-title">
+            <h2 id="discount-title" className="font-bold">
+              الخصم
+            </h2>
+            <div className="mt-2 flex gap-2">
+              <input
+                aria-label="قيمة الخصم"
+                inputMode="decimal"
+                autoComplete="off"
+                autoFocus
+                value={discountText}
+                onChange={(e) => {
+                  setDiscountText(e.target.value);
+                  setError("");
+                }}
+                className="min-h-13 min-w-0 flex-1 rounded-xl border border-line bg-white px-3 text-base"
+              />
+              <select
+                aria-label="نوع الخصم"
+                value={unit}
+                onChange={(e) => setUnit(e.target.value as Unit)}
+                className="min-h-13 rounded-xl border border-line bg-white px-3 text-base"
+              >
+                <option value="amount">ريال</option>
+                <option value="percent">%</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  setDiscountOpen(false);
+                  setDiscountText("");
+                  setError("");
+                }}
+                className="min-h-13 rounded-xl px-3 font-medium text-red-700"
+              >
+                شيله
+              </button>
+            </div>
+            {subtotal > 0 && discountText && (
+              <p className={`mt-1 text-sm ${problem ? "text-red-700" : "text-muted"}`}>
+                {problem ?? `${formatPrice(subtotal)} ناقص ${formatPrice(discount!)}`}
+              </p>
+            )}
+          </section>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setDiscountOpen(true)}
+            className="min-h-11 self-start rounded-xl border border-line bg-white px-5 font-medium text-action"
+          >
+            أضف خصماً
+          </button>
+        ))}
 
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto max-w-5xl px-4 py-3">
