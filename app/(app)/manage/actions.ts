@@ -5,6 +5,7 @@ import { createAdminClient, createLogin, deleteLogin, setPassword } from "@/lib/
 import { requireOwner } from "@/lib/auth";
 import { isActivity } from "@/lib/activity";
 import { latinDigits, parsePrice } from "@/lib/money";
+import { parseChoices, type Choice } from "@/lib/options";
 import { createClient } from "@/lib/supabase";
 import type { FormState } from "./_ui/form";
 import { getBranches, getCashiers } from "./data";
@@ -70,6 +71,17 @@ export async function saveService(id: string | null, _: FormState, form: FormDat
   const price = parsePrice(text(form, "price"));
   if (price === null) return fail("اكتب السعر الأساسي بشكل صحيح، مثل 40 أو 40.50");
 
+  const more: { category?: string; sizes?: Choice[]; extras?: Choice[] } = {};
+  if (form.has("category")) {
+    more.category = text(form, "category");
+    if (more.category.length > 40) return fail("اسم التصنيف طويل، اختصره");
+    for (const [key, label, max] of [["sizes", "الأنواع", 10], ["extras", "الإضافات", 20]] as const) {
+      const list = parseChoices(form.getAll(`${key}-name`).map(String), form.getAll(`${key}-price`).map(String), max);
+      if (typeof list === "string") return fail(`${label}: ${list}`);
+      more[key] = list;
+    }
+  }
+
   const special: { org_id: string; service_id: string; branch_id: string; price: number }[] = [];
   const base: string[] = []; // فروع ترجع للسعر الأساسي
   for (const branch of await getBranches()) {
@@ -86,8 +98,8 @@ export async function saveService(id: string | null, _: FormState, form: FormDat
 
   const db = await createClient();
   const saved = id
-    ? await db.from("services").update({ name: named.name, price, active: form.has("active") }).eq("id", id).select("id")
-    : await db.from("services").insert({ org_id: me.org.id, name: named.name, price }).select("id");
+    ? await db.from("services").update({ name: named.name, price, active: form.has("active"), ...more }).eq("id", id).select("id")
+    : await db.from("services").insert({ org_id: me.org.id, name: named.name, price, ...more }).select("id");
   const error = problem(saved);
   if (error) return fail(error);
 

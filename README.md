@@ -60,6 +60,7 @@ select private.setup_organization(
 7. شغّل `supabase/migrations/20261228300000_accounts.sql` لتفعيل «الحسابات»: المصاريف والإيجار ورواتب العمال ونسبهم وصافي الشهر.
 8. شغّل `supabase/migrations/20261228400000_review.sql` لتفعيل علامة «راجعتها» واسم كاميرا كل فرع في قائمة المراجعة.
 9. شغّل `supabase/migrations/20261229000000_services.sql` لتفعيل نشاط المنشأة والخصم والبيع بدون تحديد الموظف. الكلمات لكل نشاط في `lib/activity.ts`.
+10. شغّل `supabase/migrations/20261229100000_options.sql` لتفعيل التصنيفات والأنواع والإضافات ورقم الطلب اليومي.
 
 ## النشر للتجربة على Netlify
 

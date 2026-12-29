@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { wordsOf } from "@/lib/activity";
 import { requireMe } from "@/lib/auth";
 import { formatPrice } from "@/lib/money";
 import { PAYMENTS, formatTime, type Sale } from "@/lib/sales";
@@ -13,7 +14,7 @@ export default async function ReceiptsPage() {
     requireMe(),
     db
       .from("sales")
-      .select("id, branch_name, receipt_no, barber_name, payment, total, created_at, voided_at")
+      .select("*")
       .order("created_at", { ascending: false })
       .limit(50)
       .overrideTypes<Sale[], { merge: false }>(),
@@ -38,7 +39,7 @@ export default async function ReceiptsPage() {
             >
               <span className="min-w-0">
                 <span className="block font-medium">
-                  إيصال {s.receipt_no}
+                  {wordsOf(me.org).orders && s.order_no ? `طلب ${s.order_no}، ` : ""}إيصال {s.receipt_no}
                   {me.role === "owner" && `، ${s.branch_name}`}
                 </span>
                 <span className="block text-sm text-muted">

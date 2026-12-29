@@ -6,6 +6,7 @@ export type Sale = {
   branch_id: string;
   branch_name: string;
   receipt_no: number;
+  order_no?: number | null;
   barber_name: string | null;
   cashier_name: string;
   payment: Payment;

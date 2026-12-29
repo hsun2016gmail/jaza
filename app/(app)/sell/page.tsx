@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { wordsOf } from "@/lib/activity";
 import { requireMe } from "@/lib/auth";
+import type { Choice } from "@/lib/options";
 import { createClient } from "@/lib/supabase";
 import { sellingStopped } from "@/lib/subscription";
 import { SaleForm } from "./form";
@@ -16,7 +17,7 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
   const [me, found, services, barbers] = await Promise.all([
     requireMe(),
     db.from("branches").select("id, name").eq("active", true).order("name"),
-    db.from("services").select("id, name, price, own:branch_service_prices(branch_id, price)").eq("active", true).order("name"),
+    db.from("services").select("*, own:branch_service_prices(branch_id, price)").eq("active", true).order("name"),
     db.from("barbers").select("*").eq("active", true).order("name"),
   ]);
   if (sellingStopped(me.org)) return <Notice>ما تقدر تسجّل عمليات جديدة حالياً.</Notice>;
@@ -49,9 +50,12 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
     .filter((b) => b.branch_id === branch.id && b.sells !== false)
     .map((b) => ({ id: b.id as string, name: b.name as string }));
   const priced = services.data!.map((s) => ({
-    id: s.id,
-    name: s.name,
-    price: s.own.find((o) => o.branch_id === branch.id)?.price ?? s.price,
+    id: s.id as string,
+    name: s.name as string,
+    category: (s.category ?? "") as string,
+    sizes: (s.sizes ?? []) as Choice[],
+    extras: (s.extras ?? []) as Choice[],
+    price: (s.own as { branch_id: string; price: number }[]).find((o) => o.branch_id === branch.id)?.price ?? s.price,
   }));
 
   return (

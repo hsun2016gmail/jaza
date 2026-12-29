@@ -125,3 +125,75 @@ test("كوفي يسجّل بنفسه: منتجات بدل خدمات، ويبي�
   await expect(page.getByRole("article")).toContainText("لاتيه × 2");
   await expect(page.getByRole("article")).toContainText("32 ر.س");
 });
+
+test("كوفي: تصنيفات وأنواع وإضافات ورقم الطلب", async ({ page }) => {
+  test.setTimeout(45_000);
+  const { email } = await workshop();
+  await enter(page, email);
+  await page.goto("/manage/settings");
+  await page.getByLabel("النشاط").selectOption({ label: "كوفي" });
+  await page.getByLabel("السماح بالبيع بدون تحديد الموظف").check();
+  await page.getByRole("button", { name: "حفظ" }).click();
+
+  const add = async (name: string, price: string, category: string) => {
+    await page.getByRole("link", { name: "أضف منتجاً" }).click();
+    await page.getByLabel("اسم المنتج").fill(name);
+    await page.getByLabel("السعر الأساسي بالريال").fill(price);
+    await page.getByLabel("التصنيف (اختياري)").fill(category);
+  };
+  const save = () => page.getByRole("button", { name: "حفظ" }).click();
+  await add("لاتيه", "16", "ساخن");
+  for (const [i, name, plus] of [[1, "وسط", ""], [2, "كبير", "٣"]] as const) {
+    await page.getByRole("button", { name: "أضف نوعاً" }).click();
+    await page.getByLabel(`النوع ${i}`, { exact: true }).fill(name);
+    await page.getByLabel(`زيادة النوع ${i} بالريال`).fill(plus);
+  }
+  await page.getByRole("button", { name: "أضف إضافة" }).click();
+  await page.getByLabel("زيادة الإضافة 1 بالريال").fill("4");
+  await save();
+  await expect(page.getByText("الإضافات: اكتب الاسم جنب السعر")).toBeVisible();
+  await page.getByLabel("الإضافة 1", { exact: true }).fill("حليب شوفان");
+  expect(await fits(page)).toBe(true);
+  await save();
+  await expect(page.getByRole("listitem").filter({ hasText: "لاتيه" })).toContainText("ساخن");
+
+  // النسخ من منتج ثاني، ثم حذف نوع
+  await add("كورتادو", "14", "ساخن");
+  await page.getByLabel("انسخ الأنواع والإضافات من").selectOption({ label: "لاتيه" });
+  await expect(page.getByLabel("النوع 2", { exact: true })).toHaveValue("كبير");
+  await page.getByRole("button", { name: "احذف النوع 2" }).click();
+  await save();
+  await add("كيكة", "18", "حلا");
+  await save();
+  await expect(page.getByRole("listitem").filter({ hasText: "كيكة" })).toBeVisible();
+  await page.getByRole("link", { name: /لاتيه/ }).click();
+  await expect(page.getByLabel("زيادة النوع 2 بالريال")).toHaveValue("3");
+
+  await page.goto("/sell");
+  await page.getByRole("button", { name: "حلا" }).click();
+  await expect(page.getByRole("button", { name: /^لاتيه/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^كيكة/ }).click();
+  await page.getByRole("button", { name: "ساخن" }).click();
+  const latte = page.getByRole("button", { name: /^لاتيه/ });
+  await latte.click();
+  await choose(page, "كبير");
+  await page.getByText("حليب شوفان").click();
+  expect(await fits(page)).toBe(true);
+  await page.getByRole("button", { name: "أضف للطلب، 23 ر.س" }).click();
+  await latte.click();
+  await page.getByRole("button", { name: "أضف للطلب، 16 ر.س" }).click();
+  await page.getByRole("button", { name: "زد لاتيه (كبير، حليب شوفان)" }).click();
+  await expect(total(page)).toHaveText("80 ر.س"); // 23×2 + 16 + 18
+  await page.getByRole("button", { name: "أنقص كيكة" }).click();
+  await expect(total(page)).toHaveText("62 ر.س");
+  expect(await fits(page)).toBe(true);
+  await choose(page, "بدون تحديد");
+  await choose(page, "كاش");
+  await finish(page);
+  const receipt = page.getByRole("article");
+  for (const t of ["طلب 1", "لاتيه (كبير، حليب شوفان) × 2", "46 ر.س", "لاتيه (وسط) × 1", "62 ر.س"]) await expect(receipt).toContainText(t);
+  const text = decodeURIComponent((await page.getByRole("link", { name: "إرسال بالواتساب" }).getAttribute("href"))!);
+  expect(text).toContain("طلب رقم 1");
+  await page.getByRole("link", { name: "الإيصالات" }).click();
+  await expect(page.getByRole("listitem")).toContainText("طلب 1، إيصال 1");
+});

@@ -20,7 +20,7 @@ export type SaleInput = {
   branchId: string;
   barberId: string | null;
   payment: string;
-  items: { service_id: string; qty: number }[];
+  items: { service_id: string; qty: number; size?: string; extras?: string[] }[];
   total: number;
   discount: number;
   requestId: string;

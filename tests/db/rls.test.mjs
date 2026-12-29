@@ -568,7 +568,70 @@ test("الخصم والبيع بدون موظف: حدود الكاشير وال�
 
   const before = (await admin("select count(*)::int n from sales"))[0].n;
   await db.exec(read("../../supabase/migrations/20261229000000_services.sql"));
+  await db.exec(read("../../supabase/migrations/20261229100000_options.sql")); // نفس الترتيب، لأنه يحدّث create_sale بعده
   assert.equal((await admin("select count(*)::int n from sales"))[0].n, before);
   assert.equal((await as(U.owner, "select cashier_max_discount m from organizations"))[0].m, 10);
   await sale(U.cashier1, { discount: 400 });
+});
+
+test("الأنواع والإضافات ورقم الطلب: السعر من قاعدة البيانات، والاختيار الغلط مرفوض", async () => {
+  const J = JSON.stringify;
+  const sizes = [{ name: "وسط", price: 0 }, { name: "كبير", price: 300 }];
+  const extras = [{ name: "شوفان", price: 400 }, { name: "شوت", price: 200 }];
+  const [{ id }] = await as(U.owner, "insert into services (org_id, name, price, category, sizes, extras) values ($1, 'لاتيه', 1600, 'ساخن', $2, $3) returning id", [X.org, J(sizes), J(extras)]);
+  for (const bad of [{}, [{ name: "أ" }], [{ name: "", price: 1 }], [{ name: "أ", price: -1 }], [{ name: "أ", price: 1.5 }], [{ name: "أ", price: 1 }, { name: "أ", price: 2 }], ["أ"], null, Array.from({ length: 11 }, (_, i) => ({ name: `${i}`, price: 0 }))])
+    await assert.rejects(as(U.owner, "update services set sizes = $1 where id = $2", [J(bad), id]), /check constraint/, J(bad));
+  assert.equal((await as(U.cashier1, "update services set category = 'x' where id = $1", [id])).affected, 0);
+
+  const item = (o) => ({ service_id: id, qty: 1, size: "وسط", ...o });
+  const s = await sell(U.cashier1, {
+    items: [item({ size: "كبير", extras: ["شوت", "شوفان"], qty: 2 }), item(), { service_id: X.beard, qty: 1 }],
+    total: 2 * 2500 + 1600 + 2500,
+  });
+  const lines = await as(U.cashier1, "select options, price, qty from sale_items where sale_id = $1 order by line", [s.id]);
+  assert.deepEqual([...lines], [{ options: "كبير، شوفان، شوت", price: 2500, qty: 2 }, { options: "وسط", price: 1600, qty: 1 }, { options: "", price: 2500, qty: 1 }]);
+
+  for (const [items, error] of [
+    [[{ service_id: id, qty: 1 }], /service_unavailable/], // بدون نوع
+    [[item({ size: "ضخم" })], /service_unavailable/],
+    [[item({ extras: ["لوز"] })], /service_unavailable/],
+    [[item({ extras: ["شوت", "شوت"] })], /service_unavailable/],
+    [[{ service_id: X.beard, qty: 1, size: "كبير" }], /service_unavailable/],
+    [[item(), item()], /invalid_sale/],
+    [[item({ extras: ["شوت", "شوفان"] }), item({ extras: ["شوفان", "شوت"] })], /invalid_sale/],
+    [[item({ extras: "شوت" })], /invalid_sale/],
+    [[item({ size: 1 })], /invalid_sale/],
+    [["x"], /invalid_sale/],
+    [[item({ size: "كبير" })], /price_changed/], // السعر بدون زيادة النوع
+  ]) await assert.rejects(sell(U.cashier1, { items, total: 1600 }), error, J(items));
+
+  const again = await sell(U.cashier1);
+  assert.equal(again.order_no, s.order_no + 1);
+  assert.equal(again.receipt_no, s.receipt_no + 1);
+  await cancel(U.owner, again.id);
+  assert.equal((await sell(U.cashier1)).order_no, s.order_no + 2); // رقم الملغاة ما يتكرر
+
+  const before = await admin("select * from sale_items order by sale_id, service_id, options");
+  await db.exec(read("../../supabase/migrations/20261229100000_options.sql"));
+  assert.deepEqual(await admin("select * from sale_items order by sale_id, service_id, options"), before);
+});
+
+test("ملف الإضافات يشتغل فوق عمليات قديمة فيها أكثر من بند", async () => {
+  const old = new PGlite();
+  await old.exec(read("./supabase-shim.sql"));
+  const dir = "../../supabase/migrations/";
+  const files = readdirSync(new URL(dir, import.meta.url)).sort();
+  const options = files.indexOf("20261229100000_options.sql");
+  for (const f of files.slice(0, options)) await old.exec(read(dir + f));
+  await old.exec(`
+    insert into auth.users (email) values ('a@example.com');
+    select private.setup_organization('a@example.com', 'م', 'أ', array['ف']);
+    insert into services (org_id, name, price) select id, n, 100 from organizations, unnest(array['س', 'ص']) n;
+    insert into sales (org_id, branch_id, branch_name, receipt_no, cashier_id, cashier_name, payment, total, business_day, request_id)
+      select b.org_id, b.id, 'ف', n, p.user_id, 'أ', 'cash', 200, '2026-01-01', gen_random_uuid() from branches b, profiles p, generate_series(1, 2) n;
+    insert into sale_items select s.id, v.id, v.name, 100, 1 from sales s, services v;`);
+  await old.exec(read(dir + files[options]));
+  const { rows } = await old.query("select count(*)::int n, min(options) o, (select count(order_no)::int from sales) numbered from sale_items");
+  assert.deepEqual(rows, [{ n: 4, o: "", numbered: 0 }]);
+  await old.close();
 });

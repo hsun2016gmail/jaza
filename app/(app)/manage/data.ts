@@ -1,6 +1,7 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
+import type { Choice } from "@/lib/options";
 import { createClient } from "@/lib/supabase";
 import type { Branch } from "./_ui/fields";
 
@@ -24,6 +25,10 @@ export type Service = {
   name: string;
   price: number;
   active: boolean;
+  /** الثلاثة غير موجودة لين يتشغّل ملف الإضافات */
+  category?: string;
+  sizes?: Choice[];
+  extras?: Choice[];
   prices: { branch_id: string; price: number }[];
 };
 export type Barber = { sells?: boolean; id: string; name: string; active: boolean; branch: { id: string; name: string } };
@@ -31,7 +36,11 @@ export type Cashier = Omit<Barber, "sells">;
 
 export const getBranches = () => read<Branch>("branches", "*");
 export const getServices = () =>
-  read<Service>("services", "id, name, price, active, prices:branch_service_prices(branch_id, price)");
+  read<Service>("services", "*, prices:branch_service_prices(branch_id, price)");
+/** هل تشغّل ملف الإضافات في قاعدة البيانات؟ */
+export async function optionsReady() {
+  return !(await (await createClient()).from("services").select("category").limit(1)).error;
+}
 export const getBarbers = () => read<Barber>("barbers", "*, branch:branches(id, name)");
 export async function getCashiers() {
   const db = await createClient();

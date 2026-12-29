@@ -5,8 +5,10 @@ import { useRef, useState, useTransition } from "react";
 import { formatPrice } from "@/lib/money";
 import type { Words } from "@/lib/activity";
 import { discountOf, discountProblem, type Unit } from "@/lib/discount";
+import { lineKey, priceLine, type Line, type Priced } from "@/lib/options";
 import { PAYMENTS, type Payment } from "@/lib/sales";
 import { createSale } from "./actions";
+import { Customize } from "./customize";
 
 type Option = { id: string; name: string };
 const NONE: Option = { id: "none", name: "بدون تحديد" };
@@ -21,7 +23,7 @@ export function SaleForm({
   maxDiscount,
 }: {
   branchId: string;
-  services: (Option & { price: number })[];
+  services: Priced[];
   barbers: Option[];
   words: Words;
   /** البيع بدون تحديد الموظف مسموح */
@@ -31,7 +33,9 @@ export function SaleForm({
 }) {
   const workers = optional ? [...barbers, NONE] : barbers;
   const router = useRouter();
-  const [cart, setCart] = useState<Record<string, number>>({});
+  const [cart, setCart] = useState<Line[]>([]);
+  const [category, setCategory] = useState<string | null>(null);
+  const [open, setOpen] = useState(""); // المنتج اللي نختار نوعه وإضافاته الآن
   const [chosen, setChosen] = useState(workers.length === 1 ? workers[0].id : "");
   const [payment, setPayment] = useState<Payment | "">("");
   const [discountOpen, setDiscountOpen] = useState(false);
@@ -43,16 +47,27 @@ export function SaleForm({
   const request = useRef({ content: "", id: "" });
 
   // الأسعار من الصفحة دائماً، فإذا تحدّثت يتحدّث الإجمالي معها
-  const items = services.filter((s) => cart[s.id]).map((s) => ({ ...s, qty: cart[s.id] }));
-  const subtotal = items.reduce((sum, s) => sum + s.price * s.qty, 0);
+  const items = cart.flatMap((line) => priceLine(line, services) ?? []);
+  const subtotal = items.reduce((sum, s) => sum + s.price * s.line.qty, 0);
   const discount = discountOpen ? discountOf(discountText, unit, subtotal) : 0;
   const problem = discountProblem(discount, subtotal, maxDiscount);
   const total = problem ? subtotal : subtotal - discount!;
   const barber = workers.some((b) => b.id === chosen) ? chosen : "";
 
-  const change = (id: string, by: number) => {
+  const categories = [...new Set(services.map((s) => s.category))].sort((a, b) => (a ? (b ? a.localeCompare(b, "ar") : -1) : 1));
+  const shown = category !== null && categories.includes(category) ? services.filter((s) => s.category === category) : services;
+  // قائمة الطلب تظهر لما يكون فيه اختيارات أو تصنيفات تخفي بعض المختار
+  const detailed = categories.length > 1 || services.some((s) => s.sizes.length || s.extras.length);
+
+  const change = (line: Omit<Line, "qty">, by: number) => {
     setError("");
-    setCart((c) => ({ ...c, [id]: Math.min(MAX, Math.max(0, (c[id] ?? 0) + by)) }));
+    setCart((c) => {
+      const key = lineKey(line);
+      const now = c.find((l) => lineKey(l) === key);
+      if (!now) return by > 0 ? [...c, { ...line, qty: by }] : c;
+      const qty = Math.min(MAX, now.qty + by);
+      return qty > 0 ? c.map((l) => (l === now ? { ...l, qty } : l)) : c.filter((l) => l !== now);
+    });
   };
 
   function submit(e: React.FormEvent) {
@@ -67,7 +82,7 @@ export function SaleForm({
       branchId,
       barberId: barber === NONE.id ? null : barber,
       payment,
-      items: items.map((s) => ({ service_id: s.id, qty: s.qty })),
+      items: items.map(({ line }) => ({ service_id: line.id, qty: line.qty, ...(line.size && { size: line.size }), ...(line.extras.length && { extras: line.extras }) })),
       total,
       discount: discount!,
     };
@@ -92,42 +107,92 @@ export function SaleForm({
         <h2 id="services" className="font-bold">
           {words.theItem}
         </h2>
-        <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {services.map((s) => {
-            const qty = cart[s.id] ?? 0;
-            return (
-              <li
-                key={s.id}
-                className={`flex items-center rounded-2xl border bg-white ${qty ? "border-action" : "border-line"}`}
+        {categories.length > 1 && (
+          <div role="group" aria-label="التصنيف" className="mt-2 flex flex-wrap gap-2">
+            {[null, ...categories].map((c) => (
+              <button
+                key={c ?? "all"}
+                type="button"
+                aria-pressed={c === category}
+                onClick={() => setCategory(c)}
+                className="min-h-11 rounded-xl border border-line bg-white px-4 font-medium aria-pressed:border-action aria-pressed:bg-action aria-pressed:text-white"
               >
-                <button
-                  type="button"
-                  onClick={() => change(s.id, 1)}
-                  className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2 text-start"
-                >
-                  <span className="min-w-0 font-medium break-words">{s.name}</span>
-                  <span className="shrink-0 font-bold">{formatPrice(s.price)}</span>
-                </button>
-                {qty > 0 && (
-                  <div className="flex shrink-0 items-center gap-2 pe-3">
-                    <button
-                      type="button"
-                      onClick={() => change(s.id, -1)}
-                      aria-label={`أنقص ${s.name}`}
-                      className="grid size-11 place-items-center rounded-xl border border-line text-xl"
-                    >
-                      −
-                    </button>
-                    <output aria-label={`عدد ${s.name}`} className="min-w-5 text-center font-bold">
-                      {qty}
-                    </output>
-                  </div>
+                {c === null ? "الكل" : c || "أخرى"}
+              </button>
+            ))}
+          </div>
+        )}
+        <ul className="mt-2 grid items-start gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((s) => {
+            const plain = { id: s.id, size: "", extras: [] };
+            const custom = s.sizes.length > 0 || s.extras.length > 0;
+            const qty = items.reduce((sum, i) => sum + (i.line.id === s.id ? i.line.qty : 0), 0);
+            return (
+              <li key={s.id} className={`rounded-2xl border bg-white ${qty ? "border-action" : "border-line"}`}>
+                <div className="flex items-center">
+                  <button
+                    type="button"
+                    aria-expanded={custom ? open === s.id : undefined}
+                    onClick={() => (custom ? setOpen(open === s.id ? "" : s.id) : change(plain, 1))}
+                    className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2 text-start"
+                  >
+                    <span className="min-w-0 font-medium break-words">{s.name}</span>
+                    <span className="shrink-0 font-bold">
+                      {s.sizes.length > 1 && <span className="text-sm font-normal text-muted">من </span>}
+                      {formatPrice(s.price + (s.sizes.length ? Math.min(...s.sizes.map((x) => x.price)) : 0))}
+                    </span>
+                  </button>
+                  {qty > 0 && (
+                    <div className="flex shrink-0 items-center gap-2 pe-3">
+                      {!detailed && <Step label={`أنقص ${s.name}`} sign="−" onClick={() => change(plain, -1)} />}
+                      <output aria-label={`عدد ${s.name}`} className="min-w-5 text-center font-bold">
+                        {qty}
+                      </output>
+                    </div>
+                  )}
+                </div>
+                {open === s.id && custom && (
+                  <Customize
+                    product={s}
+                    onAdd={(line) => {
+                      change(line, 1);
+                      setOpen("");
+                    }}
+                  />
                 )}
               </li>
             );
           })}
         </ul>
       </section>
+
+      {detailed && items.length > 0 && (
+        <section aria-labelledby="order" className="rounded-2xl border border-line bg-white p-4">
+          <h2 id="order" className="font-bold">
+            الطلب
+          </h2>
+          <ul className="divide-y divide-line">
+            {items.map(({ line, name, price }) => {
+              const options = [line.size, ...line.extras].filter(Boolean).join("، ");
+              const full = options ? `${name} (${options})` : name;
+              return (
+                <li key={lineKey(line)} className="flex items-center justify-between gap-3 py-3">
+                  <span className="min-w-0">
+                    <span className="block font-medium break-words">{name}</span>
+                    {options && <span className="block text-sm break-words text-muted">{options}</span>}
+                    <span className="block text-sm">{formatPrice(price * line.qty)}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <Step label={`أنقص ${full}`} sign="−" onClick={() => change(line, -1)} />
+                    <span className="min-w-5 text-center font-bold">{line.qty}</span>
+                    <Step label={`زد ${full}`} sign="+" onClick={() => change(line, 1)} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {barbers.length > 0 && (
         <Choices
@@ -230,6 +295,19 @@ export function SaleForm({
         </div>
       </div>
     </form>
+  );
+}
+
+function Step({ label, sign, onClick }: { label: string; sign: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="grid size-11 place-items-center rounded-xl border border-line text-xl"
+    >
+      {sign}
+    </button>
   );
 }
 

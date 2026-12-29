@@ -18,11 +18,14 @@ export default async function ServicesPage() {
         title: s.name,
         side: formatPrice(s.price),
         active: s.active,
-        note: branches
-          .flatMap((b) => {
+        note: [
+          s.category,
+          ...branches.flatMap((b) => {
             const own = s.prices.find((p) => p.branch_id === b.id);
             return own ? [`${b.name}: ${formatPrice(own.price)}`] : [];
-          })
+          }),
+        ]
+          .filter(Boolean)
           .join("، "),
       }))}
     />

@@ -14,7 +14,7 @@ import { VoidForm } from "./void-form";
 
 export const metadata: Metadata = { title: "إيصال" };
 
-type Receipt = Sale & { branch: Camera | null; items: { service_name: string; price: number; qty: number }[] };
+type Receipt = Sale & { branch: Camera | null; items: { service_name: string; price: number; qty: number; options?: string; line?: number }[] };
 
 export default async function ReceiptPage({ params, searchParams }: PageProps<"/receipts/[id]">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
@@ -22,13 +22,16 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const db = await createClient();
   const [me, { data, error }] = await Promise.all([
     requireMe(),
-    db.from("sales").select("*, items:sale_items(service_name, price, qty), branch:branches(*)").eq("id", id).maybeSingle(),
+    db.from("sales").select("*, items:sale_items(*), branch:branches(*)").eq("id", id).maybeSingle(),
   ]);
   if (error) throw new Error(`تعذر قراءة الإيصال: ${error.message}`);
   if (!data) notFound(); // غير موجود، أو من فرع ما يحق للمستخدم يشوفه
   const sale = data as Receipt;
   const time = formatTime(sale.created_at, me.org.timezone);
 
+  const items = sale.items
+    .toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0))
+    .map((i) => ({ label: `${i.service_name}${i.options ? ` (${i.options})` : ""} × ${i.qty}`, value: formatPrice(i.price * i.qty) }));
   const words = wordsOf(me.org);
   const discount = sale.discount ?? 0;
 
@@ -37,11 +40,12 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
 
   const text = [
     me.org.name,
+    ...(words.orders && sale.order_no ? [`طلب رقم ${sale.order_no}`] : []),
     `إيصال رقم ${sale.receipt_no}، ${sale.branch_name}`,
     ...(sale.voided_at ? ["عملية ملغاة"] : []),
     time,
     "",
-    ...sale.items.map((i) => `${i.service_name} × ${i.qty}: ${formatPrice(i.price * i.qty)}`),
+    ...items.map((i) => `${i.label}: ${i.value}`),
     "",
     ...(discount ? [`الخصم: ${formatPrice(discount)}`] : []),
     `الإجمالي: ${formatPrice(sale.total)}`,
@@ -59,6 +63,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
       <article className="rounded-2xl border border-line bg-white p-5 print:rounded-none print:border-0 print:p-0">
         <h1 className="text-center text-xl font-bold">{me.org.name}</h1>
         <p className="text-center text-muted">{sale.branch_name}</p>
+        {words.orders && sale.order_no && <p className="mt-3 text-center text-3xl font-bold">طلب {sale.order_no}</p>}
         <p className="mt-3 text-center font-medium">إيصال رقم {sale.receipt_no}</p>
         <p className="text-center text-sm text-muted">{time}</p>
         {sale.voided_at && (
@@ -71,8 +76,8 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           </div>
         )}
         <dl className="mt-4 border-y border-line py-2">
-          {sale.items.map((i) => (
-            <Line key={i.service_name} label={`${i.service_name} × ${i.qty}`} value={formatPrice(i.price * i.qty)} />
+          {items.map((i) => (
+            <Line key={i.label} {...i} />
           ))}
         </dl>
         <dl className="py-2">
