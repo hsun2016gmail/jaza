@@ -98,7 +98,7 @@ test("شاشة المشتركين مخفية عن الكاشير وعن مالك
     const p = name === "other" ? page : await (await browser.newContext()).newPage();
     await enter(p, name);
     await expect(p.getByRole("link", { name: "إدارة جازة HQ" })).toHaveCount(0);
-    for (const path of ["", "/subscribers", "/subscribers/new", "/issues", "/team", "/log", "/subscribers/00000000-0000-4000-8000-000000000001"]) {
+    for (const path of ["", "/subscribers", "/subscribers/new", "/issues", "/team", "/log", "/marketers", "/subscribers/00000000-0000-4000-8000-000000000001"]) {
       await p.goto(`/hq${path}`);
       await expect(p).toHaveURL("/sell");
     }

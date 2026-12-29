@@ -11,6 +11,7 @@ export function HqNav({ owner, permissions }: { owner: boolean; permissions: HqP
     { href: "/hq", name: "اللوحة", icon: "home" },
     { href: "/hq/subscribers", name: "المشتركون", icon: "people" },
     ...(permissions.includes("support") ? [{ href: "/hq/issues", name: "المشاكل", icon: "help" as const }] : []),
+    ...(permissions.includes("marketing") ? [{ href: "/hq/marketers", name: "المسوّقون", icon: "report" as const }] : []),
     ...(owner
       ? [
           { href: "/hq/team", name: "الفريق", icon: "badge" as const },

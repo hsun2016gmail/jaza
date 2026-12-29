@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addPeriod, followUp, platformStats, startOf, statusOf, statusText } from "../../lib/hq.ts";
+import { addPeriod, followUp, parseCode, platformStats, startOf, statusOf, statusText } from "../../lib/hq.ts";
 
 const sub = (o = {}) => ({ id: "a", name: "كوفي", owner_name: "سعد", branches: 1, items: 3, created_at: "2026-12-01T10:00:00Z", trial_last_day: "2027-01-20", suspended: false, subscribed: false, today: "2027-01-10", last_sale: "2027-01-10", sales_7: 5, ...o });
 
@@ -48,4 +48,8 @@ test("الأرقام: المحصّل والمتكرر والتحويل", () => {
 test("التمديد: من آخر يوم باقي، ونهاية الشهر صحيحة", () => {
   assert.deepEqual([addPeriod("2027-01-31", 1), addPeriod("2027-12-15", 3), addPeriod("2028-02-29", 12)], ["2027-02-28", "2028-03-15", "2029-02-28"]);
   assert.deepEqual([startOf(sub()), startOf(sub({ trial_last_day: "2027-01-01" })), startOf(sub({ trial_last_day: null }))], ["2027-01-20", "2027-01-10", "2027-01-10"]);
+});
+
+test("كود المسوّق", () => {
+  assert.deepEqual([parseCode(" Ahmed10 "), parseCode("ab"), parseCode("احمد"), parseCode("a b c"), parseCode("undefined&x=1")], ["ahmed10", null, null, null, null]);
 });

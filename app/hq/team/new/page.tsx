@@ -4,10 +4,10 @@ import { saveMember } from "../../actions";
 import { MemberFields } from "../fields";
 
 export default async function NewMember() {
-  await requireHq("owner");
+  const me = await requireHq("owner");
   return (
     <ActionForm title="موظف جديد" action={saveMember.bind(null, null)} back="/hq/team">
-      <MemberFields />
+      <MemberFields known={me.permissions} />
     </ActionForm>
   );
 }

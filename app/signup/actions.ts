@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createAdminClient, createLogin, deleteLogin, WEAK } from "@/lib/admin";
+import { parseCode } from "@/lib/hq";
 import { isActivity } from "@/lib/activity";
 import { createClient } from "@/lib/supabase";
 import { whatsappNumber } from "@/lib/whatsapp";
@@ -58,6 +59,11 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   // النشاط يغيّر الكلمات فقط، ويقدر المالك يعدّله من الإعدادات، فما نلغي التسجيل لو فشل
   const chosen = await admin.from("organizations").update({ activity, sell_without_worker: activity === "cafe" }).eq("id", org);
   if (chosen.error) console.error("signup activity failed", chosen.error.code, chosen.error.message);
+  const code = parseCode(text(form, "ref"));
+  if (code) {
+    const referral = await admin.rpc("attach_referral", { p_org_id: org, p_code: code });
+    if (referral.error) console.error("attach_referral failed", referral.error.code, referral.error.message);
+  }
   const session = await (await createClient()).auth.signInWithPassword({ email, password });
   redirect(session.error ? "/login" : "/home");
 }

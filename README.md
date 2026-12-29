@@ -68,6 +68,7 @@ select private.setup_organization(
 15. شغّل `supabase/migrations/20261231100000_menu.sql` للمنيو الرقمي.
 16. شغّل `supabase/migrations/20270101000000_prep.sql` لشاشة التحضير.
 17. شغّل `supabase/migrations/20270101100000_hq.sql` لإدارة الشركة JAZA HQ ومشاكل المشتركين.
+18. شغّل `supabase/migrations/20270102000000_marketers.sql` للتسويق بالعمولة.
 
 ## النشر للتجربة على Netlify
 

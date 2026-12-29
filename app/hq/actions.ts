@@ -5,7 +5,7 @@ import { createLogin, deleteLogin, setPassword, WEAK } from "@/lib/admin";
 import { requireHq } from "@/lib/auth";
 import { isDay } from "@/lib/day";
 import { latinDigits, parsePrice } from "@/lib/money";
-import { addPeriod, HQ_PERMISSIONS, startOf, type HqPermission } from "@/lib/hq";
+import { addPeriod, HQ_PERMISSIONS, parseCode, startOf, type HqPermission } from "@/lib/hq";
 import { UUID } from "@/lib/shop";
 import { createClient } from "@/lib/supabase";
 import { whatsappNumber } from "@/lib/whatsapp";
@@ -65,6 +65,13 @@ export async function saveSubscriber(id: string, _: FormState, form: FormData): 
     if (error) {
       console.error("set_subscriber failed", error.code, error.message);
       return { error: "ما انحفظ. تأكد من الإنترنت وحاول مرة ثانية" };
+    }
+  }
+  if (form.has("marketer")) {
+    const { error } = await db.rpc("set_referral", { p_org_id: id, p_marketer_id: text(form, "marketer") || null });
+    if (error) {
+      console.error("set_referral failed", error.code, error.message);
+      return { error: "ما انحفظ المسوّق. حاول مرة ثانية" };
     }
   }
   if (form.has("note")) {
@@ -166,4 +173,61 @@ export async function saveMember(id: string | null, _: FormState, form: FormData
     return { error: "ما انحفظ الموظف. حاول مرة ثانية" };
   }
   redirect("/hq/team");
+}
+
+export async function saveMarketer(id: string | null, _: FormState, form: FormData): Promise<FormState> {
+  await requireHq("marketing");
+  const name = text(form, "name");
+  if (!name || name.length > 100) return { error: "اكتب اسم المسوّق" };
+  const phone = text(form, "phone") ? whatsappNumber(text(form, "phone")) : "";
+  if (phone === null) return { error: "رقم الجوال غير صحيح. اكتبه مثل 0501234567" };
+  const code = parseCode(text(form, "code"));
+  if (!code) return { error: "الكود من 3 إلى 20 حرفاً إنجليزياً أو رقماً، بدون مسافات" };
+  const percent = latinDigits(text(form, "percent")).replace(/[%٪\s]/g, "");
+  if (!/^\d{1,3}$/.test(percent) || +percent < 1 || +percent > 100) return { error: "اكتب النسبة بين 1 و100" };
+  const { data, error } = await (await createClient()).rpc("save_marketer", {
+    p_id: id,
+    p_name: name,
+    p_phone: phone || null,
+    p_code: code,
+    p_percent: +percent,
+    p_every_payment: text(form, "every") === "1",
+    p_active: !id || form.has("active"),
+  });
+  if (error?.code === "23505") return { error: "هذا الكود مستخدم لمسوّق ثاني" };
+  if (error) {
+    console.error("save_marketer failed", error.code, error.message);
+    return { error: "ما انحفظ المسوّق. حاول مرة ثانية" };
+  }
+  redirect(id ? "/hq/marketers" : `/hq/marketers/${data}`);
+}
+
+export async function addPayout(id: string, _: FormState, form: FormData): Promise<FormState> {
+  await requireHq("billing");
+  const amount = parsePrice(text(form, "amount"));
+  if (!amount) return { error: "اكتب المبلغ بشكل صحيح" };
+  const day = text(form, "paid_on");
+  if (!isDay(day)) return { error: "تاريخ الدفع غير صحيح" };
+  if (text(form, "note").length > 200) return { error: "الملاحظة طويلة، اختصرها إلى 200 حرف" };
+  if (!UUID.test(text(form, "request"))) return { error: "حدّث الصفحة وحاول مرة ثانية" };
+  const { error } = await (await createClient()).rpc("pay_marketer", {
+    p_id: id,
+    p_amount: amount,
+    p_paid_on: day,
+    p_note: text(form, "note"),
+    p_request_id: text(form, "request"),
+  });
+  if (error?.message === "more_than_due") return { error: "المبلغ أكثر من المستحق له" };
+  if (error) {
+    console.error("pay_marketer failed", error.code, error.message);
+    return { error: "ما انحفظ. اضغط حفظ مرة ثانية، وما راح يتكرر" };
+  }
+  redirect(`/hq/marketers/${id}`);
+}
+
+export async function voidPayout(marketer: string, id: string) {
+  await requireHq("billing");
+  const { error } = await (await createClient()).rpc("void_payout", { p_id: id });
+  if (error) throw new Error(`تعذر إلغاء دفع العمولة: ${error.message}`);
+  redirect(`/hq/marketers/${marketer}`);
 }

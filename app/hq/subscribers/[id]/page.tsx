@@ -5,10 +5,11 @@ import { requireHq } from "@/lib/auth";
 import { formatPrice } from "@/lib/money";
 import { statusText } from "@/lib/hq";
 import { whatsappLink } from "@/lib/whatsapp";
-import { ActiveBox, Field, TextArea } from "@/app/(app)/manage/_ui/fields";
+import { ActiveBox, Field, Select, TextArea } from "@/app/(app)/manage/_ui/fields";
 import { ActionForm } from "@/app/(app)/manage/_ui/form";
 import { saveSubscriber, voidPayment } from "@/app/hq/actions";
 import { getHq } from "@/app/hq/data";
+import { getMarketing } from "@/app/hq/marketers/data";
 
 export default async function EditSubscriber({ params }: PageProps<"/hq/subscribers/[id]">) {
   const { id } = await params;
@@ -16,6 +17,7 @@ export default async function EditSubscriber({ params }: PageProps<"/hq/subscrib
   const me = await requireHq();
   const [billing, info] = [me.permissions.includes("billing"), me.permissions.includes("subscribers")];
   const s = subscribers.find((x) => x.id === id);
+  const marketing = me.permissions.includes("marketing") ? await getMarketing() : null;
   if (!s) notFound();
   const paid = payments.filter((p) => p.org_id === s.id);
   const day = (d: string) => d.slice(0, 10).replaceAll("-", "/");
@@ -93,6 +95,15 @@ export default async function EditSubscriber({ params }: PageProps<"/hq/subscrib
           <Field label="جوال التواصل" name="phone" type="tel" dir="ltr" defaultValue={s.phone ? `+${s.phone}` : ""} />
           <TextArea label="ملاحظات خاصة لك" name="note" maxLength={1000} rows={3} defaultValue={s.note} hint="ما يشوفها المشترك." />
         </>
+      )}
+      {marketing && marketing.marketers.length > 0 && (
+        <Select
+          label="جاء عن طريق"
+          name="marketer"
+          defaultValue={marketing.referrals.find((r) => r.org_id === s.id)?.marketer_id ?? ""}
+          options={[["", "بدون مسوّق"], ...marketing.marketers.map((m) => [m.id, m.name] as const)]}
+          hint="تغييره يسري على الدفعات الجاية فقط."
+        />
       )}
       {billing && <ActiveBox active={!s.suspended} hint="إيقافه يوقف البيع فقط. تقاريره وإيصالاته تبقى متاحة له." />}
     </ActionForm>

@@ -26,6 +26,7 @@ export const HQ_PERMISSIONS = {
   subscribers: "المشتركون: إضافة وجوال وملاحظات",
   billing: "الاشتراكات: دفعات وتمديد وإيقاف",
   support: "مشاكل المشتركين والرد عليها",
+  marketing: "التسويق بالعمولة: المسوّقون وأكوادهم",
 } as const;
 export type HqPermission = keyof typeof HQ_PERMISSIONS;
 export type HqMe = { owner: boolean; name: string; permissions: HqPermission[] };
@@ -133,3 +134,18 @@ export function addPeriod(day: string, months: number) {
 }
 /** الاشتراك الجديد يبدأ بعد آخر يوم باقي له، أو من اليوم إذا انتهى. */
 export const startOf = (s: Subscriber) => (s.trial_last_day && s.trial_last_day > s.today ? s.trial_last_day : s.today);
+
+export type MarketerNumbers = { joined: number; paying: number; /** عمولات الدفعات غير الملغاة */ earned: number; paid: number };
+export type Marketer = MarketerNumbers & {
+  id: string;
+  token: string;
+  name: string;
+  phone: string | null;
+  code: string;
+  percent: number;
+  every_payment: boolean;
+  active: boolean;
+};
+export type Payout = { id: string; marketer_id: string; amount: number; paid_on: string; note: string; voided: boolean };
+/** كود المسوّق: يتجاهل الحروف الكبيرة. null إذا غلط */
+export const parseCode = (text: string) => (/^[a-z0-9]{3,20}$/.test(text.trim().toLowerCase()) ? text.trim().toLowerCase() : null);

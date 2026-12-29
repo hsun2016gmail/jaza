@@ -1059,3 +1059,69 @@ test("JAZA HQ: كل موظف إدارة بصلاحياته، والمنشآت م
   await save(U.owner, support, ["support"], false); // الإيقاف يسري فوراً
   await assert.rejects(data(support), /not_allowed/);
 });
+
+test("التسويق بالعمولة: العمولة من الدفعات الفعلية، والمسوّق يشوف أرقامه فقط", async () => {
+  await db.exec(read("../../supabase/migrations/20270102000000_marketers.sql"));
+  const login = async (n, perms) => {
+    const id = (await admin("insert into auth.users (email) values ($1) returning id", [`${n}@jaza.test`]))[0].id;
+    await as(U.owner, "select save_hq_member($1, $2, $3, true)", [id, n, perms]);
+    return id;
+  };
+  const [marketing, billing] = [await login("mkt", ["marketing"]), await login("bill2", ["billing"])];
+  const save = (u, o = {}) => as(u, "select save_marketer($1, 'أحمد', null, $2, $3, $4, $5) id", [o.id ?? null, o.code ?? "ahmed", o.percent ?? 20, o.every ?? false, o.active ?? true]).then((r) => r[0].id);
+  const first = await save(marketing);
+  const every = await save(marketing, { code: "sara1", percent: 15, every: true });
+  await assert.rejects(save(marketing), /unique/);
+  for (const bad of [{ code: "AB C" }, { code: "zzz", percent: 0 }, { code: "zzz", percent: 101 }]) await assert.rejects(save(marketing, bad), /check constraint/);
+  for (const u of [billing, U.otherOwner, U.cashier1]) await assert.rejects(save(u, { code: "hack" }), /not_allowed/);
+
+  const org = async (name) => {
+    const id = (await admin("insert into auth.users (email) values ($1) returning id", [`${name}@shop.test`]))[0].id;
+    return (await as(null, "select finish_signup($1, $2, 'مالك', '966500000001') id", [id, name], "service_role"))[0].id;
+  };
+  const attach = (o, code, role = "service_role") => as(null, "select attach_referral($1, $2) ok", [o, code], role).then((r) => r[0].ok);
+  const [a, b] = [await org("محل أ"), await org("محل ب")];
+  assert.deepEqual([await attach(a, " AHMED "), await attach(a, "sara1"), await attach(b, "nobody"), await attach(b, "sara1")], [true, false, false, true]);
+  await assert.rejects(attach(a, "ahmed", "authenticated"), denied);
+
+  const pay = (o, amount) => as(billing, "select record_payment($1, $2, '2027-01-01', 1, '2027-02-01', '', $3)", [o, amount, randomUUID()]);
+  const token = async (id) => (await admin("select token from private.marketers where id = $1", [id]))[0].token;
+  const page = async (id) => (await as(null, "select public_marketer($1) p", [await token(id)], "anon"))[0].p;
+  const nums = async (id) => (({ joined, paying, earned, paid }) => [joined, paying, earned, paid])(await page(id));
+  await pay(a, 9900);
+  await pay(a, 9900); // الثانية بدون عمولة: أول دفعة فقط
+  await pay(b, 9900);
+  await pay(b, 10010);
+  assert.deepEqual([await nums(first), await nums(every)], [[1, 1, 1980, 0], [1, 1, 1485 + 1502, 0]]);
+  await save(marketing, { id: every, code: "sara1", percent: 50, every: true });
+  assert.equal((await nums(every))[2], 2987); // النسبة الجديدة ما تغيّر القديم
+
+  const payout = (u, amount, k = randomUUID()) => as(u, "select pay_marketer($1, $2, '2027-01-02', '', $3)", [every, amount, k]);
+  const k = randomUUID();
+  await payout(billing, 2000, k);
+  await payout(billing, 2000, k);
+  await assert.rejects(payout(billing, 988), /more_than_due/);
+  await assert.rejects(payout(marketing, 100), /not_allowed/);
+  await payout(billing, 987);
+  assert.deepEqual((await nums(every)).slice(2), [2987, 2987]);
+  const payments = (await as(billing, "select hq_data() d"))[0].d.payments.filter((p) => p.org_id === b);
+  await as(billing, "select void_payment($1)", [payments.find((p) => p.amount === 9900).id]);
+  assert.deepEqual((await nums(every)).slice(2), [1502, 2987]); // الدفعة الملغاة تخصم من الجاي
+  const data = (await as(marketing, "select hq_marketing() d"))[0].d;
+  await as(billing, "select void_payout($1)", [data.payouts.find((p) => p.amount === 2000).id]);
+  assert.deepEqual((await nums(every)).slice(2), [1502, 987]);
+
+  await as(marketing, "select set_referral($1, $2)", [a, every]);
+  await as(marketing, "select set_referral($1, null)", [b]);
+  assert.deepEqual([(await nums(first)).slice(0, 3), (await nums(every))[0]], [[0, 0, 1980], 1]); // عمولته السابقة محفوظة
+  await assert.rejects(as(billing, "select set_referral($1, null)", [a]), /not_allowed/);
+  await save(marketing, { id: first, active: false });
+  assert.equal(await attach(b, "ahmed"), false);
+
+  // صفحة المسوّق ما فيها أسماء، والموظف ما يشوف الدخل
+  assert.ok(!JSON.stringify(await page(every)).includes("محل"));
+  assert.equal((await as(null, "select public_marketer($1) p", [randomUUID()], "anon"))[0].p, null);
+  assert.equal((await as(marketing, "select hq_data() d"))[0].d.payments.length, 0);
+  for (const u of [billing, U.otherOwner]) await assert.rejects(as(u, "select hq_marketing()"), /not_allowed/);
+  await assert.rejects(as(null, "select hq_marketing()", [], "anon"), denied);
+});

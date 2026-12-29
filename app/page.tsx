@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isSignedIn } from "@/lib/auth";
+import { parseCode } from "@/lib/hq";
 import { SUPPORT_WHATSAPP } from "@/lib/contact";
 import { whatsappLink } from "@/lib/whatsapp";
 import report from "./_landing/report.webp";
@@ -44,7 +45,9 @@ const QUESTIONS = [
 
 const primary = "grid min-h-13 place-items-center rounded-xl bg-action px-6 text-lg font-bold text-white";
 
-export default async function Landing() {
+export default async function Landing({ searchParams }: PageProps<"/">) {
+  const code = parseCode(String((await searchParams).ref ?? ""));
+  const signup = code ? `/signup?ref=${code}` : "/signup"; // جاء من رابط مسوّق
   if (await isSignedIn()) redirect("/home");
   const contact = whatsappLink("السلام عليكم، عندي سؤال عن كاشير جازة", SUPPORT_WHATSAPP);
   return (
@@ -66,7 +69,7 @@ export default async function Landing() {
             <p className="mt-4 max-w-md text-lg leading-8 text-muted">
               للحلاقة والكوفيهات والمغاسل والصيانة والخياطة وغيرها. سجّل البيع، واعرف مبيعات كل موظف، وتابع كل فروعك.
             </p>
-            <Link href="/signup" className={`mt-6 sm:inline-grid ${primary}`}>
+            <Link href={signup} className={`mt-6 sm:inline-grid ${primary}`}>
               ابدأ تجربتك المجانية
             </Link>
             <p className="mt-3 text-muted">14 يوماً مجاناً، وبدون بطاقة بنكية.</p>
@@ -118,7 +121,7 @@ export default async function Landing() {
             ))}
           </dl>
           <div className="mt-10 grid gap-3 sm:grid-cols-2">
-            <Link href="/signup" className={primary}>
+            <Link href={signup} className={primary}>
               ابدأ تجربتك المجانية
             </Link>
             <a

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isSignedIn } from "@/lib/auth";
+import { parseCode } from "@/lib/hq";
 import { ACTIVITY_OPTIONS } from "@/lib/activity";
 import { Field, Select } from "../(app)/manage/_ui/fields";
 import { ActionForm } from "../(app)/manage/_ui/form";
@@ -9,7 +10,8 @@ import { signup } from "./actions";
 
 export const metadata: Metadata = { title: "تجربة مجانية" };
 
-export default async function SignupPage() {
+export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
+  const code = parseCode(String((await searchParams).ref ?? ""));
   if (await isSignedIn()) redirect("/home");
   return (
     <main className="px-4 py-8">
@@ -27,6 +29,14 @@ export default async function SignupPage() {
           autoComplete="new-password"
           hint="8 أحرف أو أكثر. احفظها عندك."
         />
+        {code && (
+          <>
+            <input type="hidden" name="ref" value={code} />
+            <p className="text-sm text-muted">
+              دعوة بكود: <bdi className="font-bold">{code}</bdi>
+            </p>
+          </>
+        )}
         {/* فخ للتسجيل الآلي: ما يظهر للناس */}
         <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
         <p className="text-sm leading-6 text-muted">
