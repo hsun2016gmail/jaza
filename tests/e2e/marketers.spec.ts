@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { api, fits, login, signedIn } from "./helpers";
+import { fits, login, signedIn } from "./helpers";
 
 test("مسوّق بالعمولة: رابطه يجيب مشتركاً، والدفعة تحسب عمولته، ثم تنصرف له", async ({ page, browser }) => {
   test.setTimeout(90_000);

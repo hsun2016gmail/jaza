@@ -17,7 +17,7 @@ test("من إضافة الفرع إلى تقرير آخر اليوم", async ({ 
     await expect(page.getByRole("listitem").filter({ hasText: Object.values(fields)[0] })).toBeVisible();
   };
   await add("branches", { "اسم الفرع": branch });
-  await add("services", { "اسم الخدمة": service, "السعر الأساسي بالريال": "30", [branch]: "35.5" });
+  await add("services", { "اسم المنتج أو الخدمة": service, "السعر الأساسي بالريال": "30", [branch]: "35.5" });
   await add("barbers", { "اسم العامل": barber1 }, true);
   await add("barbers", { "اسم العامل": barber2 }, true);
   await add("cashiers", { "اسم الموظف": cashier, "البريد": `${id}@example.com`, "كلمة المرور": "first-pass-1" }, true);

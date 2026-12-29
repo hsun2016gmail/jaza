@@ -20,7 +20,7 @@ test("المخزون من الصفر: صنف وجرد ومكونات وبيع و
   await login(page, email);
   await signedIn(page);
   await go(page, "المخزون", "الأصناف والكميات");
-  await expect(page.getByText("أضف أصنافك مثل الحليب")).toBeVisible();
+  await expect(page.getByText("أضف أصنافك، مثل:")).toBeVisible();
   const add = async (name: string, unit: string, low: string) => {
     await page.goto("/stock/new");
     await page.getByLabel("اسم الصنف").fill(name);

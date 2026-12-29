@@ -42,7 +42,7 @@ export default async function HomePage() {
     { done: setup.branches.length > 0, name: "أضف فرعك", href: "/manage/branches/new" },
     {
       done: setup.services.length > 0,
-      name: `${words.add} وسعره`.replace("خدمة وسعره", "خدمة وسعرها"),
+      name: words.first.replace(".", ""),
       href: "/manage/services/new",
     },
     ...(me.org.sell_without_worker
@@ -66,7 +66,7 @@ export default async function HomePage() {
     setup.services.length > 0 &&
       setup.services.every((s) => s.category === "" && !s.sizes?.length && !s.extras?.length) && {
         name: "تصنيفات وأنواع وإضافات",
-        text: `افتح ${words.theItem} وأضف مثل: كبير، صغير، إضافة بسعر`,
+        text: `افتح ${words.theItem} وأضف مثل: ${words.eg.sizes}، أو إضافة بسعر`,
         href: "/manage/services",
       },
     setup.hasWorkers &&

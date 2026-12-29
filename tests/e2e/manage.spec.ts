@@ -41,7 +41,7 @@ test("المالك يضيف فرعاً ويعدّله ويوقفه، والاس�
 test("خدمة بسعر أساسي وسعر مختلف لفرع، ثم الرجوع للأساسي", async ({ page }) => {
   await owner(page);
   const name = unique("قص");
-  await add(page, "services", { "اسم الخدمة": name, "السعر الأساسي بالريال": "٤٠", "فرعهم": "55.5" });
+  await add(page, "services", { "اسم المنتج أو الخدمة": name, "السعر الأساسي بالريال": "٤٠", "فرعهم": "55.5" });
   await expect(row(page, name)).toContainText("40 ر.س");
   await expect(row(page, name)).toContainText("فرعهم: 55.50 ر.س");
 

@@ -18,11 +18,14 @@ export function OptionFields({
   sizes,
   extras,
   others,
+  eg,
 }: {
   category?: string;
   sizes?: Choice[];
   extras?: Choice[];
   others: Other[];
+  /** أمثلة نشاط المنشأة */
+  eg: { category: string; sizes: string; extra: string };
 }) {
   const [sizeRows, setSizes] = useState(() => toRows(sizes));
   const [extraRows, setExtras] = useState(() => toRows(extras));
@@ -32,7 +35,7 @@ export function OptionFields({
 
   return (
     <>
-      <Field label="التصنيف (اختياري)" name="category" defaultValue={category} maxLength={40} list={`${id}-c`} hint="مثل: قهوة ساخنة، حلويات. يرتّب شاشة البيع." />
+      <Field label="التصنيف (اختياري)" name="category" defaultValue={category} maxLength={40} list={`${id}-c`} hint={`مثل: ${eg.category}. يرتّب شاشة البيع.`} />
       <datalist id={`${id}-c`}>
         {categories.map((c) => (
           <option key={c} value={c} />
@@ -63,8 +66,8 @@ export function OptionFields({
           </select>
         </div>
       )}
-      <Rows title="الأنواع" item="النوع" name="sizes" add="أضف نوعاً" hint="مثل: وسط، كبير. الكاشير يختار واحداً. اترك الزيادة فاضية للسعر الأساسي." rows={sizeRows} set={setSizes} max={10} />
-      <Rows title="الإضافات" item="الإضافة" name="extras" add="أضف إضافة" hint="مثل: حليب شوفان. الكاشير يختار أي عدد." rows={extraRows} set={setExtras} max={20} />
+      <Rows title="الأنواع" item="النوع" name="sizes" add="أضف نوعاً" hint={`مثل: ${eg.sizes}. الكاشير يختار واحداً. اترك الزيادة فاضية للسعر الأساسي.`} rows={sizeRows} set={setSizes} max={10} />
+      <Rows title="الإضافات" item="الإضافة" name="extras" add="أضف إضافة" hint={`مثل: ${eg.extra}. الكاشير يختار أي عدد.`} rows={extraRows} set={setExtras} max={20} />
     </>
   );
 }

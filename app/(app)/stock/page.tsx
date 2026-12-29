@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { wordsOf } from "@/lib/activity";
 import { requireCan } from "@/lib/auth";
 import { formatQty, isLow, levelOf, shortages, shortageText } from "@/lib/stock";
 import { whatsappLink } from "@/lib/whatsapp";
@@ -26,7 +27,7 @@ export default async function StockPage() {
       {items.length === 0 && (
         <Notice>
           {owner
-            ? "أضف أصنافك مثل الحليب والبن والأكواب، ثم حدد مكونات كل منتج، وينقص المخزون لحاله مع كل بيعة."
+            ? `أضف أصنافك، مثل: ${wordsOf(me.org).eg.stock}. ثم حدد مكونات ${wordsOf(me.org).items}، وينقص المخزون لحاله مع كل بيعة.`
             : "ما فيه أصناف بعد. المالك يضيفها."}
         </Notice>
       )}

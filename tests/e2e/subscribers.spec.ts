@@ -49,7 +49,7 @@ test("صالون جديد بتجربة 14 يوماً، ثم الإيقاف وا�
   await save(theirs);
   await expect(theirs.getByRole("listitem").filter({ hasText: "الرئيسي" })).toBeVisible();
   await theirs.goto("/manage/services/new");
-  await theirs.getByLabel("اسم الخدمة").fill("قص");
+  await theirs.getByLabel("اسم المنتج أو الخدمة").fill("قص");
   await theirs.getByLabel("السعر الأساسي بالريال").fill("30");
   await save(theirs);
   await theirs.goto("/manage/barbers/new");

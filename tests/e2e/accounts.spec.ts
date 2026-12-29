@@ -176,7 +176,7 @@ test("عامل ما يحلق: له راتب وما يظهر في البيع", as
   const { email } = await salon();
   await enter(page, email);
   await page.goto("/manage/services/new");
-  await page.getByLabel("اسم الخدمة").fill("قص");
+  await page.getByLabel("اسم المنتج أو الخدمة").fill("قص");
   await page.getByLabel("السعر الأساسي بالريال").fill("40");
   await save(page);
   await expect(page.getByRole("listitem")).toContainText("قص");

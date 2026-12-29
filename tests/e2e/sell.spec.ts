@@ -48,7 +48,7 @@ test("بيع كامل من الكاشير ثم الإيصال", async ({ page })
 test("العملية الناقصة ما تنحفظ", async ({ page }) => {
   await cashier(page);
   await finish(page);
-  await expect(page.getByText("اختر خدمة واحدة على الأقل")).toBeVisible();
+  await expect(page.getByText("اختر منتجاً أو خدمة على الأقل")).toBeVisible();
   await service(page, "ذقن").click();
   await finish(page);
   await expect(page.getByText("اختر الحلاق")).toBeVisible();
@@ -113,7 +113,7 @@ test("تغيّر السعر والشاشة مفتوحة: ينرفض البيع �
     await expect(owner.getByRole("listitem").filter({ hasText: name })).toContainText(`${price} ر.س`);
   };
   await owner.goto("/manage/services/new");
-  await owner.getByLabel("اسم الخدمة").fill(name);
+  await owner.getByLabel("اسم المنتج أو الخدمة").fill(name);
   await setPrice("10");
 
   await cashier(page);

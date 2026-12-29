@@ -10,7 +10,7 @@ export default async function NewService() {
   const words = wordsOf(me.org);
   return (
     <ActionForm title={words.new} action={saveService.bind(null, null)} back="/manage/services">
-      <ServiceFields branches={branches} photos={photos} describe={me.org.menu_on !== undefined} label={words.theItem} others={ready ? services : undefined} />
+      <ServiceFields branches={branches} photos={photos} describe={me.org.menu_on !== undefined} words={words} others={ready ? services : undefined} />
     </ActionForm>
   );
 }

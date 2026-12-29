@@ -1,6 +1,7 @@
 import { OptionFields } from "./options";
 import { Field, type Branch } from "../_ui/fields";
 import { ImageInput } from "../_ui/image-input";
+import type { Words } from "@/lib/activity";
 import type { Service } from "../data";
 
 const plain = (halalas?: number) => (halalas === undefined ? "" : String(halalas / 100));
@@ -8,14 +9,14 @@ const plain = (halalas?: number) => (halalas === undefined ? "" : String(halalas
 export function ServiceFields({
   branches,
   service,
-  label,
+  words,
   others,
   photos,
   describe,
 }: {
   branches: Branch[];
   service?: Service;
-  label: string;
+  words: Words;
   /** بقية القائمة، للتصنيفات والنسخ. ناقصة إذا ما تشغّل ملف الإضافات */
   others?: Service[];
   /** الصور جاهزة في قاعدة البيانات */
@@ -25,12 +26,13 @@ export function ServiceFields({
 }) {
   return (
     <>
-      <Field label={`اسم ${label}`} name="name" defaultValue={service?.name} />
+      <Field label={`اسم ${words.theItem}`} name="name" defaultValue={service?.name} />
       <Field label="السعر الأساسي بالريال" name="price" inputMode="decimal" defaultValue={plain(service?.price)} />
       {photos && <ImageInput photo name="photo" what="الصورة" current={service?.photo_id ? `/photo/${service.photo_id}` : null} />}
       {describe && <Field label="الوصف (اختياري)" name="description" maxLength={200} defaultValue={service?.description} hint="يظهر للعميل في المنيو." />}
       {others && (
         <OptionFields
+          eg={words.eg}
           category={service?.category}
           sizes={service?.sizes}
           extras={service?.extras}

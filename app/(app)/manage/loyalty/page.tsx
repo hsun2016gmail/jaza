@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { wordsOf } from "@/lib/activity";
 import { requireOwner } from "@/lib/auth";
 import { formatPrice, latinDigits } from "@/lib/money";
 import { origin } from "@/lib/origin";
@@ -69,14 +70,14 @@ export default async function LoyaltyPage({ searchParams }: PageProps<"/manage/l
             name="reward"
             maxLength={60}
             defaultValue={org.loyalty_reward}
-            hint="يظهر للعميل في بطاقته، مثل: قهوة مجانية."
+            hint={`يظهر للعميل في بطاقته، مثل: ${wordsOf(org).eg.reward}.`}
           />
           <Field
             label="قيمة المكافأة بالريال"
             name="value"
             inputMode="decimal"
             defaultValue={org.loyalty_value ? org.loyalty_value / 100 : ""}
-            hint="ينخصم من الفاتورة حتى هذا المبلغ. لو تبغاها مجانية اكتب سعر أغلى خدمة تعطيها."
+            hint="ينخصم من الفاتورة حتى هذا المبلغ. لو تبغاها مجانية اكتب سعر أغلى شي تعطيه."
           />
         </ActionForm>
       </div>

@@ -40,11 +40,11 @@ export function QtyInput({ label, name, unit, hint, value }: { label: string; na
 
 const LOW_HINT = "ننبهك لما توصل كمية أي فرع لهذا الحد. اتركه فاضي للتنبيه لما يخلص.";
 
-export function NewItemFields() {
+export function NewItemFields({ eg }: { /** أمثلة نشاط المنشأة */ eg: string }) {
   const [unit, setUnit] = useState<Unit>("piece");
   return (
     <>
-      <Field label="اسم الصنف" name="name" maxLength={100} hint="مثل: حليب، بن، كوب كبير." />
+      <Field label="اسم الصنف" name="name" maxLength={100} hint={`مثل: ${eg}.`} />
       <Select
         label="ينقاس بـ"
         name="unit"

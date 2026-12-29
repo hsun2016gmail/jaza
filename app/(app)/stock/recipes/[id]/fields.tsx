@@ -11,7 +11,22 @@ let next = 0;
 const input = "min-h-12 min-w-0 rounded-xl border border-line bg-white px-2 text-base";
 
 /** الأساس لكل بيعة، وفوقه فرق كل نوع وإضافة. */
-export function RecipeFields({ items, sizes, extras, lines }: { items: Item[]; sizes: string[]; extras: string[]; lines: RecipeLine[] }) {
+export function RecipeFields({
+  items,
+  sizes,
+  extras,
+  lines,
+  eg,
+  cafe,
+}: {
+  items: Item[];
+  sizes: string[];
+  extras: string[];
+  lines: RecipeLine[];
+  /** مثال كميات من نشاط المنشأة */
+  eg: string;
+  cafe: boolean;
+}) {
   const [rows, setRows] = useState<Row[]>(() =>
     lines.map((l) => ({ key: next++, choice: l.choice, item: l.item_id, qty: String(Math.abs(l.qty)), sign: l.qty < 0 ? "-" : "+" })),
   );
@@ -90,11 +105,12 @@ export function RecipeFields({ items, sizes, extras, lines }: { items: Item[]; s
 
   return (
     <>
-      <p className="text-sm leading-6 text-muted">الكمية بالجرام أو المل أو الحبة، مثل: بن 18، حليب 200، كوب 1.</p>
+      <p className="text-sm leading-6 text-muted">الكمية بالجرام أو المل أو الحبة، مثل: {eg}.</p>
       {group("")}
       {choices.length > 0 && (
         <p className="text-sm leading-6 text-muted">
-          هنا الفرق عن الأساس فقط. مثل: «كبير» يزيد حليب 100. و«حليب شوفان» يزيد شوفان 200 وينقص حليب 200. إذا غيّرت اسم نوع أو إضافة، ارجع
+          هنا الفرق عن الأساس فقط: وش يزيد أو ينقص مع كل اختيار.
+          {cafe && " مثل: «كبير» يزيد حليب 100. و«حليب شوفان» يزيد شوفان 200 وينقص حليب 200."} إذا غيّرت اسم نوع أو إضافة، ارجع
           وحدد مكوناته من جديد.
         </p>
       )}
