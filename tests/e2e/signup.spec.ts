@@ -33,11 +33,13 @@ test("من صفحة التعريف إلى أول فرع بدون تدخل أحد
   await start();
   await expect(page.getByText("فهد، المالك")).toBeVisible();
   await expect(page.getByText("تجربة مجانية، آخر يوم:")).toBeVisible();
+  await expect(page.getByRole("link", { name: "أضف الفنيين" })).toBeVisible(); // خطوات التجهيز
+  await page.goto("/sell");
   await expect(page.getByText("ثم الخدمات، ثم الفنيين")).toBeVisible(); // كلمات نشاطه
   await expect(page.getByRole("link", { name: "أضف فرعاً" })).toBeVisible();
   await expect(page.getByRole("link", { name: "المشتركون" })).toHaveCount(0);
   await page.goto("/");
-  await expect(page).toHaveURL("/sell"); // المسجل يدخل على البيع مباشرة
+  await expect(page).toHaveURL("/home"); // المسجل يدخل على اللوحة مباشرة
 
   const admin = await (await browser.newContext()).newPage();
   await login(admin, "owner");

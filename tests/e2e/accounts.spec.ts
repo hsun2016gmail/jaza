@@ -63,7 +63,10 @@ test("شهر كامل: إيجار ومصروف وراتب ونسبة وسلفة 
 
   // راتب 300 + 40% من 1000، ناقص سلفة 100 وخصم 20
   await page.getByRole("link", { name: "الرواتب" }).click();
+  await expect(page).toHaveURL(/^[^?]*\/accounts\/wages/);
+  await expect(page.getByRole("listitem")).toContainText("حمادة");
   await page.getByRole("link", { name: "الشهر السابق" }).click();
+  await expect(page).toHaveURL(`/accounts/wages?month=${LAST}`);
   await expect(page.getByRole("listitem")).toContainText("ما تحدد راتبه");
   await page.getByRole("listitem").getByRole("link").click();
   await expect(page.getByText("حدد راتبه أو نسبته أولاً")).toBeVisible();

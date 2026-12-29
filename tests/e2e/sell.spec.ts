@@ -60,6 +60,8 @@ test("العملية الناقصة ما تنحفظ", async ({ page }) => {
 
 test("السعر يختلف بين الفروع، والمالك يبيع في الفرع اللي يختاره", async ({ page }) => {
   await login(page, "owner");
+  await expect(page.getByText("أبو فهد، المالك")).toBeVisible();
+  await page.goto("/sell");
   const branches = page.getByRole("navigation", { name: "اختر الفرع" });
   await branches.getByText("فرع العليا").click();
   await expect(page.getByRole("heading", { name: "عملية جديدة في فرع العليا" })).toBeVisible();

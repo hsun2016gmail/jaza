@@ -41,7 +41,7 @@ const QUESTIONS = [
 const primary = "grid min-h-13 place-items-center rounded-xl bg-action px-6 text-lg font-bold text-white";
 
 export default async function Landing() {
-  if (await isSignedIn()) redirect("/sell");
+  if (await isSignedIn()) redirect("/home");
   const contact = whatsappLink("السلام عليكم، عندي سؤال عن كاشير جازة", SUPPORT_WHATSAPP);
   return (
     <>
@@ -70,14 +70,14 @@ export default async function Landing() {
           <div className="flex justify-center gap-3">
             <Image
               src={sell}
-              alt="شاشة البيع: الخدمات والموظف وطريقة الدفع والإجمالي، من صالون حلاقة"
+              alt="شاشة البيع في كوفي تجريبي: المنتجات والطلب والإجمالي"
               unoptimized
               priority
               className="h-auto w-[47%] max-w-60 rounded-2xl border border-line"
             />
             <Image
               src={report}
-              alt="التقرير اليومي: إجمالي الفرعين ومبيعات كل موظف"
+              alt="لوحة المالك: مبيعات اليوم والأسبوع بأرقام تجريبية"
               unoptimized
               priority
               className="mt-10 h-auto w-[47%] max-w-60 self-start rounded-2xl border border-line"

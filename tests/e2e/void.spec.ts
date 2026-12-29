@@ -62,7 +62,7 @@ test("بعد نهاية اليوم المالك فقط يلغي", async ({ page,
 
   const owner = await (await browser.newContext()).newPage();
   await login(owner, "owner");
-  await expect(owner.getByRole("heading", { name: /عملية جديدة/ })).toBeVisible();
+  await expect(owner.getByText("أبو فهد، المالك")).toBeVisible();
   await owner.goto(OLD_SALE);
   await expect(open(owner)).toBeVisible();
 });
@@ -74,7 +74,7 @@ test("شخصان يلغيان نفس العملية: الأول ينحسب وا�
 
   const owner = await (await browser.newContext()).newPage();
   await login(owner, "owner");
-  await expect(owner.getByRole("heading", { name: /عملية جديدة/ })).toBeVisible();
+  await expect(owner.getByText("أبو فهد، المالك")).toBeVisible();
   await owner.goto(path);
   await open(owner).click();
   await owner.getByLabel("سبب الإلغاء").fill("سبب المالك");

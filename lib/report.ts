@@ -17,20 +17,21 @@ export type ReportSale = {
   void_reason: string | null;
 };
 
-export type Summary = {
+export type Summary<T = ReportSale> = {
   total: number;
   discount: number;
   count: number;
   payments: Record<Payment, number>;
   /** الأعلى مبيعاً أولاً */
   barbers: { id: string; name: string; count: number; total: number }[];
-  voided: ReportSale[];
+  voided: T[];
   voidedTotal: number;
 };
 
+type Counted = Pick<ReportSale, "barber_id" | "barber_name" | "payment" | "total" | "discount" | "voided_at">;
 /** الملغاة ما تدخل في أي إجمالي، وتنعرض لحالها. */
-export function summarize(sales: ReportSale[]): Summary {
-  const s: Summary = {
+export function summarize<T extends Counted>(sales: T[]): Summary<T> {
+  const s: Summary<T> = {
     total: 0,
     discount: 0,
     count: 0,

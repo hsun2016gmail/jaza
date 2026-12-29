@@ -8,10 +8,10 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "كاشير للحلاقة والكوفيهات ومحلات الخدمات بأكثر من فرع",
     lang: "ar",
     dir: "rtl",
-    start_url: "/sell",
+    start_url: "/home",
     scope: "/",
     display: "standalone",
-    background_color: "#fff8f2",
+    background_color: "#f7f4f1",
     theme_color: "#ff6b00",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

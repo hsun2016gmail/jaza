@@ -9,10 +9,10 @@
   --color-brand: #ff6b00;
   /* أغمق من لون الشعار عشان النص الأبيض عليه يكون واضح */
   --color-action: #c44c00;
-  --color-page: #fff8f2;
+  --color-page: #f7f4f1;
   --color-ink: #241b15;
   --color-muted: #6b5d54;
-  --color-line: #f0ddd0;
+  --color-line: #e7ded7;
 }
 
 @layer base {

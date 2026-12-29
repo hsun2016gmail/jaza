@@ -9,7 +9,7 @@ test("ملفات التثبيت مفتوحة قبل الدخول وأيقونا�
   const response = await request.get(link!, { maxRedirects: 0 });
   expect(response.status()).toBe(200);
   const manifest = await response.json();
-  expect(manifest).toMatchObject({ display: "standalone", start_url: "/sell", dir: "rtl", short_name: "جازة" });
+  expect(manifest).toMatchObject({ display: "standalone", start_url: "/home", dir: "rtl", short_name: "جازة" });
   const icons: string[] = manifest.icons.map((i: { src: string }) => i.src);
   icons.push((await page.locator('link[rel="apple-touch-icon"]').getAttribute("href"))!);
   for (const src of icons) {

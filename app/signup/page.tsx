@@ -10,7 +10,7 @@ import { signup } from "./actions";
 export const metadata: Metadata = { title: "تجربة مجانية" };
 
 export default async function SignupPage() {
-  if (await isSignedIn()) redirect("/sell");
+  if (await isSignedIn()) redirect("/home");
   return (
     <main className="px-4 py-8">
       <ActionForm title="تجربة مجانية 14 يوماً" action={signup} back="/" submit="ابدأ التجربة">

@@ -22,7 +22,7 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
     console.error("login failed", error.code, error.status);
     return { email, error: "تعذر الدخول الآن. تأكد من الإنترنت وحاول مرة ثانية" };
   }
-  redirect("/sell");
+  redirect("/home");
 }
 
 export async function logout() {

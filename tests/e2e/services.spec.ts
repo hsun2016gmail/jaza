@@ -20,6 +20,8 @@ const finish = (page: Page) => page.getByRole("button", { name: "إتمام ال
 const choose = (page: Page, name: string) => page.getByText(name, { exact: true }).click();
 async function enter(page: Page, name: string) {
   await login(page, name);
+  await expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
+  await page.goto("/sell");
   await expect(page.getByRole("heading", { name: /عملية جديدة/ })).toBeVisible();
 }
 
@@ -101,6 +103,8 @@ test("كوفي يسجّل بنفسه: منتجات بدل خدمات، ويبي�
   for (const [label, value] of [["اسم المنشأة", `كوفي ${id}`], ["اسمك", "نورة"], ["جوالك", "0501234567"], ["بريدك", `cafe-${id}@example.com`], ["كلمة المرور", PASSWORD]])
     await page.getByLabel(label, { exact: true }).fill(value);
   await page.getByRole("button", { name: "ابدأ التجربة" }).click();
+  await expect(page.getByText("نورة، المالك")).toBeVisible();
+  await page.goto("/sell");
   await expect(page.getByText("أضف فرعك، ثم المنتجات.")).toBeVisible();
   await page.getByRole("link", { name: "أضف فرعاً" }).click();
   await page.getByLabel("اسم الفرع").fill("الكورنيش");

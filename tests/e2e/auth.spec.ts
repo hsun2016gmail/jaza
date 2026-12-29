@@ -5,13 +5,15 @@ test("غير المسجل يتحول لصفحة الدخول، وهي عربية
   await page.goto("/sell");
   await expect(page).toHaveURL("/login");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 248, 242)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(247, 244, 241)");
   expect(await fits(page)).toBe(true);
 });
 
 test("المالك يشوف كل فروعه، ولا يشوف فروع غيره", async ({ page }) => {
   await login(page, "owner");
+  await expect(page).toHaveURL("/home");
   await expect(page.getByText("أبو فهد، المالك")).toBeVisible();
+  await page.goto("/sell");
   await expect(page.getByRole("navigation", { name: "اختر الفرع" }).getByRole("link")).toHaveText(["فرع العليا", "فرع النرجس"].sort());
   expect(await fits(page)).toBe(true);
 });

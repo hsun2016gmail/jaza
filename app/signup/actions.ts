@@ -59,5 +59,5 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const chosen = await admin.from("organizations").update({ activity, sell_without_worker: activity === "cafe" }).eq("id", org);
   if (chosen.error) console.error("signup activity failed", chosen.error.code, chosen.error.message);
   const session = await (await createClient()).auth.signInWithPassword({ email, password });
-  redirect(session.error ? "/login" : "/sell");
+  redirect(session.error ? "/login" : "/home");
 }
