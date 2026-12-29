@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { login } from "./helpers";
+import { login, signedIn } from "./helpers";
 
 /** يوم كامل من الصفر على فرع جديد، فالأرقام مضبوطة وما تتأثر ببقية الاختبارات. */
 test("من إضافة الفرع إلى تقرير آخر اليوم", async ({ page, browser }) => {
@@ -8,7 +8,7 @@ test("من إضافة الفرع إلى تقرير آخر اليوم", async ({ 
   const [branch, barber1, barber2, service, cashier] = ["فرع", "حلاق أ", "حلاق ب", "خدمة", "كاشير"].map((n) => `${n} ${id}`);
 
   await login(page, "other");
-  await expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
+  await signedIn(page);
   const add = async (section: string, fields: Record<string, string>, inBranch = false) => {
     await page.goto(`/manage/${section}/new`);
     for (const [label, value] of Object.entries(fields)) await page.getByLabel(label, { exact: true }).fill(value);

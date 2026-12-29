@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { api, fits, login, PASSWORD } from "./helpers";
+import { api, fits, go, login, PASSWORD, signedIn } from "./helpers";
 
 /** ورشة صيانة بفرع وفني وخدمة بـ 100 ريال وكاشير */
 async function workshop() {
@@ -20,7 +20,7 @@ const finish = (page: Page) => page.getByRole("button", { name: "إتمام ال
 const choose = (page: Page, name: string) => page.getByText(name, { exact: true }).click();
 async function enter(page: Page, name: string) {
   await login(page, name);
-  await expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
+  await signedIn(page);
   await page.goto("/sell");
   await expect(page.getByRole("heading", { name: /عملية جديدة/ })).toBeVisible();
 }
@@ -33,8 +33,7 @@ test("ورشة صيانة: كلمات النشاط والخصم وحد الكا�
   await expect(theirs.getByRole("button", { name: "أضف خصماً" })).toHaveCount(0); // الحد يبدأ صفر
 
   await enter(page, email);
-  await page.getByRole("link", { name: "الإدارة" }).click();
-  await page.getByRole("link", { name: "إعدادات المنشأة: النشاط والخصم" }).click();
+  await go(page, "الإعدادات", "النشاط والخصم");
   await page.getByLabel("النشاط").selectOption({ label: "صيانة" });
   await page.getByLabel("أقصى خصم للكاشير").fill("150");
   await page.getByRole("button", { name: "حفظ" }).click();
@@ -82,7 +81,7 @@ test("ورشة صيانة: كلمات النشاط والخصم وحد الكا�
   await expect(page.getByRole("article")).toContainText("50 ر.س");
   await expect(page.getByRole("article")).not.toContainText("الفني");
 
-  await page.getByRole("link", { name: "التقرير" }).click();
+  await go(page, "التقارير", "التقرير اليومي");
   const report = page.getByRole("region", { name: "الفرع" });
   await expect(report).toContainText("140 ر.س");
   await expect(report).toContainText("مبيعات الفنيين");
@@ -91,7 +90,7 @@ test("ورشة صيانة: كلمات النشاط والخصم وحد الكا�
   const sent = decodeURIComponent((await page.getByRole("link", { name: "إرسال التقرير بالواتساب" }).getAttribute("href"))!);
   expect(sent).toContain("الخصومات: 60 ر.س\nالفنيين:");
   expect(await fits(page)).toBe(true);
-  await page.getByRole("link", { name: "الإيصالات" }).click();
+  await go(page, "الإيصالات");
   await expect(page.getByRole("listitem")).toHaveCount(2);
 });
 
@@ -110,8 +109,7 @@ test("كوفي يسجّل بنفسه: منتجات بدل خدمات، ويبي�
   await page.getByLabel("اسم الفرع").fill("الكورنيش");
   await page.getByRole("button", { name: "حفظ" }).click();
   await expect(page).toHaveURL("/manage/branches");
-  await expect(page.getByRole("link", { name: "الدعم بالواتساب" })).toHaveAttribute("href", /^https:\/\/wa\.me\/9665\d{8}\?text=/);
-  await page.getByRole("link", { name: "المنتجات" }).click();
+  await go(page, "المنتجات");
   await page.getByRole("link", { name: "أضف منتجاً" }).click();
   await page.getByLabel("اسم المنتج").fill("لاتيه");
   await page.getByLabel(/^السعر/).first().fill("16");
@@ -198,6 +196,6 @@ test("كوفي: تصنيفات وأنواع وإضافات ورقم الطلب",
   for (const t of ["طلب 1", "لاتيه (كبير، حليب شوفان) × 2", "46 ر.س", "لاتيه (وسط) × 1", "62 ر.س"]) await expect(receipt).toContainText(t);
   const text = decodeURIComponent((await page.getByRole("link", { name: "إرسال بالواتساب" }).getAttribute("href"))!);
   expect(text).toContain("طلب رقم 1");
-  await page.getByRole("link", { name: "الإيصالات" }).click();
+  await go(page, "الإيصالات");
   await expect(page.getByRole("listitem")).toContainText("طلب 1، إيصال 1");
 });

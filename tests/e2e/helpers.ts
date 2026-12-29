@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export async function login(page: Page, name: string, password = "jaza-test-1") {
   await page.goto("/login");
@@ -24,4 +24,21 @@ export async function api(path: string, body: unknown, method = "POST") {
   const text = await r.text();
   if (!r.ok) throw new Error(`${path}: ${r.status} ${text}`);
   return JSON.parse(text);
+}
+
+/** داخل النظام: رأس الصفحة يظهر بعد الدخول فقط. */
+export const signedIn = (page: Page) => expect(page.getByRole("banner")).toBeVisible();
+
+/** يفتح صفحة من قائمة المالك: القسم ثم الصفحة. في الجوال القائمة ورا زر. */
+export async function go(page: Page, ...names: string[]) {
+  await signedIn(page);
+  const button = page.getByRole("button", { name: "القائمة", exact: true });
+  if (await button.isVisible()) await button.click();
+  const nav = page.getByRole("navigation", { name: "القائمة الرئيسية" });
+  const last = names.pop()!;
+  for (const name of names) {
+    const group = nav.getByRole("button", { name });
+    if ((await group.getAttribute("aria-expanded")) === "false") await group.click();
+  }
+  await nav.getByRole("link", { name: last, exact: true }).click();
 }

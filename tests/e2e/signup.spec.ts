@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fits, login } from "./helpers";
+import { fits, go, login } from "./helpers";
 
 test("من صفحة التعريف إلى أول فرع بدون تدخل أحد، ثم المدير يغيّر كلمة المرور", async ({ page, browser }) => {
   test.setTimeout(40_000);
@@ -43,8 +43,7 @@ test("من صفحة التعريف إلى أول فرع بدون تدخل أحد
 
   const admin = await (await browser.newContext()).newPage();
   await login(admin, "owner");
-  await admin.getByRole("link", { name: "الإدارة" }).click();
-  await admin.getByRole("link", { name: "المشتركون" }).click();
+  await go(admin, "الإعدادات", "المشتركون");
   const row = admin.getByRole("listitem").filter({ hasText: `صالون ${id}` });
   await expect(row).toContainText("سجّل بنفسه");
   await row.click();

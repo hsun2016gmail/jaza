@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fits, login } from "./helpers";
+import { fits, login, signedIn } from "./helpers";
 
 // كل تشغيل يستخدم أسماء جديدة في منشأة "صالون آخر"، فما يأثر على بقية الاختبارات.
 const unique = (name: string) => `${name} ${Math.random().toString(36).slice(2, 8)}`;
 const save = (page: Page) => page.getByRole("button", { name: "حفظ" }).click();
 const row = (page: Page, name: string) => page.getByRole("listitem").filter({ hasText: name });
-const signedIn = (page: Page) => expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
 
 async function owner(page: Page) {
   await login(page, "other");
@@ -120,7 +119,7 @@ test("كاشير جديد يدخل بحسابه، وتغيير كلمة المر
 test("الكاشير ما يفتح شاشات الإدارة", async ({ page }) => {
   await login(page, "cashier1");
   await signedIn(page);
-  await expect(page.getByRole("link", { name: "الإدارة" })).toHaveCount(0);
+  await expect(page.getByRole("navigation").getByText("الإعدادات")).toHaveCount(0);
   for (const path of ["services", "services/new", "barbers", "cashiers", "cashiers/new", "branches", "branches/new"]) {
     await page.goto(`/manage/${path}`);
     await expect(page).toHaveURL("/sell");

@@ -28,6 +28,18 @@
   }
 }
 
+/* قائمة الجوال تدخل من جهة البداية (اليمين) */
+@media (prefers-reduced-motion: no-preference) {
+  .drawer[open] {
+    animation: drawer 0.18s ease-out;
+  }
+  @keyframes drawer {
+    from {
+      transform: translateX(100%);
+    }
+  }
+}
+
 @media print {
   @page {
     margin: 6mm;

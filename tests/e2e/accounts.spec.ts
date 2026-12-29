@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { api, fits, login, PASSWORD } from "./helpers";
+import { api, fits, go, login, PASSWORD, signedIn } from "./helpers";
 
 const month = (n: number) => {
   const now = new Date(Date.now() + 3 * 3600e3 - 5 * 3600e3);
@@ -24,7 +24,7 @@ async function salon() {
 }
 async function enter(page: Page, name: string) {
   await login(page, name);
-  await expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
+  await signedIn(page);
 }
 const save = (page: Page) => page.getByRole("button", { name: "حفظ" }).click();
 const region = (page: Page, name: string) => page.getByRole("region", { name });
@@ -33,13 +33,13 @@ test("شهر كامل: إيجار ومصروف وراتب ونسبة وسلفة 
   test.setTimeout(45_000);
   const { email, barber } = await salon();
   await enter(page, email);
-  await page.getByRole("link", { name: "الحسابات" }).click();
+  await go(page, "التقارير", "صافي الشهر");
   await page.getByRole("link", { name: "الشهر السابق" }).click();
   await expect(page.getByRole("status").filter({ hasText: "الرواتب ناقصة" })).toContainText("حمادة");
   await expect(region(page, "فرع واحد")).toContainText("1,000 ر.س");
 
   // إيجار 1200 كل سنة = 100 في الشهر
-  await page.getByRole("link", { name: "الإيجار" }).click();
+  await go(page, "المصاريف والرواتب", "الإيجار والثابت");
   await page.getByRole("link", { name: "أضف", exact: true }).click();
   await page.getByLabel("المبلغ بالريال").fill("1200");
   await page.getByLabel("بداية المدة").selectOption(LAST);
@@ -62,7 +62,7 @@ test("شهر كامل: إيجار ومصروف وراتب ونسبة وسلفة 
   await expect(page.getByRole("listitem")).toContainText("مصروف آخر: لوحة");
 
   // راتب 300 + 40% من 1000، ناقص سلفة 100 وخصم 20
-  await page.getByRole("link", { name: "الرواتب" }).click();
+  await go(page, "المصاريف والرواتب", "الرواتب والنسب");
   await expect(page).toHaveURL(/^[^?]*\/accounts\/wages/);
   await expect(page.getByRole("listitem")).toContainText("حمادة");
   await page.getByRole("link", { name: "الشهر السابق" }).click();
@@ -143,7 +143,7 @@ test("شهر كامل: إيجار ومصروف وراتب ونسبة وسلفة 
 
 test("الكاشير يسجّل مصروف فرعه ويلغيه، وما يوصل للرواتب والصافي", async ({ page, browser }) => {
   await enter(page, "cashier1");
-  await expect(page.getByRole("link", { name: "الحسابات" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "القائمة" })).toHaveCount(0);
   await page.getByRole("link", { name: "المصاريف" }).click();
   await page.getByRole("link", { name: "أضف مصروفاً" }).click();
   await expect(page.getByLabel("التاريخ")).toHaveCount(0);

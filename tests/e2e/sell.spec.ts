@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fits, login } from "./helpers";
+import { fits, login, signedIn } from "./helpers";
 
 const service = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
 const choose = (page: Page, name: string) => page.getByText(name, { exact: true }).click();
@@ -37,7 +37,7 @@ test("بيع كامل من الكاشير ثم الإيصال", async ({ page })
 
   await page.emulateMedia({ media: "print" });
   await expect(page.getByRole("link", { name: "عملية جديدة" })).toBeHidden();
-  await expect(page.getByRole("button", { name: "خروج" })).toBeHidden();
+  await expect(page.getByRole("banner")).toBeHidden();
   await expect(receipt).toBeVisible();
   await page.emulateMedia({ media: "screen" });
 
@@ -106,7 +106,7 @@ test("تغيّر السعر والشاشة مفتوحة: ينرفض البيع �
   const name = `خدمة ${Math.random().toString(36).slice(2, 8)}`;
   const owner = await (await browser.newContext()).newPage();
   await login(owner, "owner");
-  await expect(owner.getByRole("link", { name: "الإدارة" })).toBeVisible();
+  await signedIn(owner);
   const setPrice = async (price: string) => {
     await owner.getByLabel("السعر الأساسي بالريال").fill(price);
     await owner.getByRole("button", { name: "حفظ" }).click();

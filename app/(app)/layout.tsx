@@ -1,6 +1,7 @@
 import type { Viewport } from "next";
 import Link from "next/link";
-import { requireMe } from "@/lib/auth";
+import { wordsOf } from "@/lib/activity";
+import { isPlatformAdmin, requireMe } from "@/lib/auth";
 import { formatDay } from "@/lib/day";
 import { can, jobOf, PERMISSIONS, type Permission } from "@/lib/permissions";
 import { sellingStopped, STOPPED } from "@/lib/subscription";
@@ -9,16 +10,25 @@ import { whatsappLink } from "@/lib/whatsapp";
 import { Logo } from "../logo";
 import { ShopLogo } from "../shop-logo";
 import { LogoutButton } from "../logout-button";
+import { Icon } from "./icons";
+import { Menu, MenuButton } from "./menu";
 import { Nav } from "./nav";
 
 export const viewport: Viewport = { themeColor: "#241b15", viewportFit: "cover" };
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const me = await requireMe();
+  const [me, admin] = await Promise.all([requireMe(), isPlatformAdmin()]);
+  const owner = me.role === "owner";
+  const menu = {
+    admin,
+    items: wordsOf(me.org).items,
+    support: whatsappLink(`السلام عليكم، أحتاج مساعدة في كاشير جازة. المنشأة: ${me.org.name}`, SUPPORT_WHATSAPP),
+  };
   return (
     <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] print:block">
       <header className="bg-ink text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto print:hidden">
         <div className="flex items-center gap-3 px-4 py-3 lg:px-5 lg:py-5">
+          {owner && <MenuButton title={me.org.name} {...menu} />}
           <Link href="/home" aria-label="جازة">
             {me.org.logo_id ? <ShopLogo id={me.org.logo_id} className="size-12 rounded-2xl bg-white p-1" /> : <Logo />}
           </Link>
@@ -28,14 +38,24 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {me.name}، {me.role === "owner" ? "المالك" : `${jobOf(me)} ${me.branch.name}`}
             </p>
           </div>
-          <div className="lg:hidden">
-            <LogoutButton />
+          <div className="shrink-0 lg:hidden">
+            {owner ? (
+              <Link href="/sell" className="flex min-h-11 items-center gap-2 rounded-xl bg-action px-3 font-bold">
+                <Icon name="sell" className="size-5" />
+                بيع
+              </Link>
+            ) : (
+              <LogoutButton />
+            )}
           </div>
         </div>
-        <Nav
-          owner={me.role === "owner"}
-          allowed={(Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me, p))}
-        />
+        {owner ? (
+          <div className="hidden lg:block">
+            <Menu {...menu} />
+          </div>
+        ) : (
+          <Nav allowed={(Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me, p))} />
+        )}
         <div className="mt-auto hidden p-5 lg:block">
           <LogoutButton />
         </div>

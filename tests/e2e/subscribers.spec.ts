@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fits, login } from "./helpers";
+import { fits, go, login, signedIn } from "./helpers";
 
 const enter = async (page: Page, name: string, password?: string) => {
   await login(page, name, password);
-  await expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
+  await signedIn(page);
 };
 const save = (page: Page) => page.getByRole("button", { name: "حفظ" }).click();
 
@@ -12,9 +12,8 @@ test("صالون جديد بتجربة 14 يوماً، ثم الإيقاف وا�
   const id = Math.random().toString(36).slice(2, 8);
   const [name, email] = [`صالون ${id}`, `${id}@example.com`];
   await enter(page, "owner");
-  expect(await fits(page)).toBe(true); // خمس تبويبات على 360
-  await page.getByRole("link", { name: "الإدارة" }).click();
-  await page.getByRole("link", { name: "المشتركون" }).click();
+  expect(await fits(page)).toBe(true);
+  await go(page, "الإعدادات", "المشتركون");
   await page.getByRole("link", { name: "أضف مشتركاً" }).click();
   await page.getByLabel("اسم المنشأة").fill(name);
   await page.getByLabel("اسم المالك").fill("سعد");
@@ -35,7 +34,9 @@ test("صالون جديد بتجربة 14 يوماً، ثم الإيقاف وا�
   await enter(theirs, email, "first-pass-1");
   await expect(theirs.getByText("تجربة مجانية، آخر يوم:")).toBeVisible();
   await theirs.goto("/manage/services");
-  await expect(theirs.getByRole("link", { name: "العمال" })).toBeVisible();
+  await go(theirs, "الإعدادات", "الفروع"); // القسم مفتوح بعدها في القائمة
+  await theirs.getByRole("button", { name: "القائمة", exact: true }).click();
+  await expect(theirs.getByRole("link", { name: "النشاط والخصم" })).toBeVisible();
   await expect(theirs.getByRole("link", { name: "المشتركون" })).toHaveCount(0);
   await theirs.goto("/subscribers");
   await expect(theirs).toHaveURL("/sell");

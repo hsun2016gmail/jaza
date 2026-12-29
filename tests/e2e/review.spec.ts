@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fits, login } from "./helpers";
+import { fits, login, signedIn } from "./helpers";
 
 // أرقام 15 يناير من tests/stack/start.mjs: فرع العليا 17:00 ثم 18:00 ثم 19:00 (ملغاة) ثم 01:30
 const URL = "/report/review?day=2026-01-15";
@@ -7,7 +7,7 @@ const branch = (page: Page, name: string) => page.getByRole("region", { name });
 
 async function enter(page: Page, name: string) {
   await login(page, name);
-  await expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
+  await signedIn(page);
 }
 
 test("القائمة: الملغاة والفترات الفاضية بوقت الكاميرا، وعلامة راجعتها", async ({ page }, info) => {

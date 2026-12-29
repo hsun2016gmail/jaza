@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fits, login } from "./helpers";
+import { fits, login, signedIn } from "./helpers";
 
 // الأرقام من الأيام الثابتة في tests/stack/start.mjs
 const DAY = "/report?day=2026-01-15";
@@ -9,7 +9,7 @@ const row = (page: Page, branch: string, barber: string) =>
 
 async function enter(page: Page, name: string) {
   await login(page, name);
-  await expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
+  await signedIn(page);
 }
 
 test("المالك: كل فرع والإجمالي ومبيعات كل حلاق", async ({ page }) => {

@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fits, login } from "./helpers";
+import { fits, login, signedIn } from "./helpers";
 
 const link = async (page: Page, name: string) =>
   new URL((await page.getByRole("link", { name }).getAttribute("href"))!);
 const enter = async (page: Page, name: string) => {
   await login(page, name);
-  await expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
+  await signedIn(page);
 };
 
 test("الإيصال: رقم العميل يفتح محادثته، والرقم الغلط ينرفض", async ({ page, context }) => {
