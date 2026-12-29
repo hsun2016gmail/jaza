@@ -1,10 +1,13 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { can, homeOf, type Permission } from "./permissions";
 import { createClient } from "./supabase";
 
 type Person = {
   userId: string;
+  /** ناقصة لين يتشغّل ملف الصلاحيات */
+  permissions?: string[];
   name: string;
   org: {
     id: string;
@@ -44,7 +47,7 @@ export const requireMe = cache(async (): Promise<Me> => {
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("name, role, active, org:organizations(*), branch:branches(id, name)")
+    .select("*, org:organizations(*), branch:branches(id, name)")
     .eq("user_id", auth.claims.sub)
     .maybeSingle();
   if (error) throw new Error(`تعذر قراءة حساب المستخدم: ${error.message}`);
@@ -56,7 +59,14 @@ export const requireMe = cache(async (): Promise<Me> => {
 /** للشاشات والأوامر الخاصة بالمالك. الكاشير يرجع للصفحة الرئيسية. */
 export async function requireOwner() {
   const me = await requireMe();
-  if (me.role !== "owner") redirect("/sell");
+  if (me.role !== "owner") redirect(homeOf(me));
+  return me;
+}
+
+/** للشاشات اللي تحتاج صلاحية. غير المصرح له يروح لأول شاشة تخصه. */
+export async function requireCan(p: Permission) {
+  const me = await requireMe();
+  if (!can(me, p)) redirect(homeOf(me));
   return me;
 }
 

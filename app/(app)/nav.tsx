@@ -2,21 +2,25 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { Permission } from "@/lib/permissions";
 import { Icon, type IconName } from "./icons";
 
-export function Nav({ owner }: { owner: boolean }) {
+export function Nav({ owner, allowed }: { owner: boolean; allowed: Permission[] }) {
   const path = usePathname();
+  const may = (p: Permission) => allowed.includes(p);
   const links: { href: string; name: string; icon: IconName; sections?: string[] }[] = [
     ...(owner ? [{ href: "/home", name: "الرئيسية", icon: "home" as const }] : []),
-    { href: "/sell", name: "البيع", icon: "sell" },
-    { href: "/receipts", name: "الإيصالات", icon: "receipt" },
-    { href: "/report", name: "التقرير", icon: "report" },
+    ...(may("sell") ? [{ href: "/sell", name: "البيع", icon: "sell" as const }] : []),
+    ...(may("sell") || may("report") ? [{ href: "/receipts", name: "الإيصالات", icon: "receipt" as const }] : []),
+    ...(may("report") ? [{ href: "/report", name: "التقرير", icon: "report" as const }] : []),
     ...(owner
       ? [
           { href: "/accounts", sections: ["/accounts", "/expenses"], name: "الحسابات", icon: "wallet" as const },
           { href: "/manage/services", sections: ["/manage", "/subscribers"], name: "الإدارة", icon: "manage" as const },
         ]
-      : [{ href: "/expenses", name: "المصاريف", icon: "wallet" as const }]),
+      : may("expenses")
+        ? [{ href: "/expenses", name: "المصاريف", icon: "wallet" as const }]
+        : []),
   ];
   return (
     <nav aria-label="القائمة الرئيسية" className="flex px-1 pb-1.5 lg:flex-col lg:gap-1 lg:p-3">

@@ -20,7 +20,7 @@ test("من إضافة الفرع إلى تقرير آخر اليوم", async ({ 
   await add("services", { "اسم الخدمة": service, "السعر الأساسي بالريال": "30", [branch]: "35.5" });
   await add("barbers", { "اسم العامل": barber1 }, true);
   await add("barbers", { "اسم العامل": barber2 }, true);
-  await add("cashiers", { "اسم الكاشير": cashier, "البريد": `${id}@example.com`, "كلمة المرور": "first-pass-1" }, true);
+  await add("cashiers", { "اسم الموظف": cashier, "البريد": `${id}@example.com`, "كلمة المرور": "first-pass-1" }, true);
 
   const till = await (await browser.newContext({ viewport: { width: 360, height: 740 } })).newPage();
   await login(till, `${id}@example.com`, "first-pass-1");

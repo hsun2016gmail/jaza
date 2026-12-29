@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { addMonths, CATEGORIES, type Category } from "@/lib/accounts";
-import { requireMe } from "@/lib/auth";
+import { requireCan } from "@/lib/auth";
 import { formatPrice } from "@/lib/money";
 import { createClient } from "@/lib/supabase";
 import { voidExpense } from "../accounts/actions";
@@ -46,7 +46,7 @@ async function readExpenses(month: string) {
 
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
   const month = monthParam((await searchParams).month);
-  const [me, expenses] = await Promise.all([requireMe(), readExpenses(month)]);
+  const [me, expenses] = await Promise.all([requireCan("expenses"), readExpenses(month)]);
   if (!expenses) return <NotReady />;
   const now = today();
   const total = expenses.filter((e) => !e.voided_at).reduce((n, e) => n + e.amount, 0);

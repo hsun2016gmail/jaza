@@ -32,7 +32,8 @@ export type Service = {
   prices: { branch_id: string; price: number }[];
 };
 export type Barber = { sells?: boolean; id: string; name: string; active: boolean; branch: { id: string; name: string } };
-export type Cashier = Omit<Barber, "sells">;
+/** permissions ناقصة لين يتشغّل ملف الصلاحيات */
+export type Cashier = Omit<Barber, "sells"> & { permissions?: string[] };
 
 export const getBranches = () => read<Branch>("branches", "*");
 export const getServices = () =>
@@ -47,7 +48,7 @@ export async function getCashiers() {
   const [result] = await Promise.all([
     db
       .from("profiles")
-      .select("id:user_id, name, active, branch:branches(id, name)")
+      .select("*, id:user_id, branch:branches(id, name)")
       .eq("role", "cashier")
       .order("active", { ascending: false })
       .order("name"),

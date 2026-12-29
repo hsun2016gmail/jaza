@@ -3,6 +3,7 @@ import { saveCashier } from "../../actions";
 import { ActiveBox, BranchSelect, Field } from "../../_ui/fields";
 import { ActionForm } from "../../_ui/form";
 import { getBranches, getCashiers, pick } from "../../data";
+import { Permissions } from "../permissions";
 
 export default async function EditCashier({ params }: PageProps<"/manage/cashiers/[id]">) {
   const { id } = await params;
@@ -11,13 +12,13 @@ export default async function EditCashier({ params }: PageProps<"/manage/cashier
   const account = await createAdminClient()?.auth.admin.getUserById(cashier.id);
   const email = account?.data.user?.email;
   return (
-    <ActionForm title="تعديل الكاشير" action={saveCashier.bind(null, cashier.id)} back="/manage/cashiers">
+    <ActionForm title="تعديل المستخدم" action={saveCashier.bind(null, cashier.id)} back="/manage/cashiers">
       {email && (
         <p>
           بريد الدخول: <bdi className="font-medium break-all">{email}</bdi>
         </p>
       )}
-      <Field label="اسم الكاشير" name="name" defaultValue={cashier.name} />
+      <Field label="اسم الموظف" name="name" defaultValue={cashier.name} />
       <BranchSelect branches={branches} value={cashier.branch.id} />
       <Field
         label="كلمة مرور جديدة"
@@ -26,6 +27,7 @@ export default async function EditCashier({ params }: PageProps<"/manage/cashier
         autoComplete="new-password"
         hint="اتركها فارغة إذا ما تبي تغيّرها."
       />
+      {cashier.permissions && <Permissions value={cashier.permissions} />}
       <ActiveBox active={cashier.active} hint="إيقاف الحساب يمنعه من الدخول والبيع فوراً." />
     </ActionForm>
   );

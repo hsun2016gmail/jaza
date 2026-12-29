@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { wordsOf, type Words } from "@/lib/activity";
-import { requireMe } from "@/lib/auth";
+import { requireCan } from "@/lib/auth";
 import { addDays, businessDay, formatDay, isDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
 import { DEFAULT_GAP, reviewItems } from "@/lib/review";
@@ -20,7 +20,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
   const expected = isDay(query.day) ? query.day : businessDay(new Date(), "Asia/Riyadh", 5);
   const db = await createClient();
   const [me, early, found] = await Promise.all([
-    requireMe(),
+    requireCan("report"),
     readSales(expected),
     db.from("branches").select("id, name, active").order("name"),
   ]);

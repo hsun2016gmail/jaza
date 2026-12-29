@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase";
 
 const MESSAGES: Record<string, string> = {
   reason_required: "اكتب سبب الإلغاء، من 3 إلى 300 حرف",
-  void_day_passed: "انتهى يوم هذه العملية. المالك فقط يقدر يلغيها",
+  void_day_passed: "انتهى يوم هذه العملية. إلغاؤها يحتاج المالك أو المشرف",
   sale_not_found: "العملية غير موجودة أو ليست من فرعك",
   not_allowed: "ما عندك صلاحية الإلغاء",
 };

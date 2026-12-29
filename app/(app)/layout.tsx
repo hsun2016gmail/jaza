@@ -2,6 +2,7 @@ import type { Viewport } from "next";
 import Link from "next/link";
 import { requireMe } from "@/lib/auth";
 import { formatDay } from "@/lib/day";
+import { can, jobOf, PERMISSIONS, type Permission } from "@/lib/permissions";
 import { sellingStopped, STOPPED } from "@/lib/subscription";
 import { SUPPORT_WHATSAPP } from "@/lib/contact";
 import { whatsappLink } from "@/lib/whatsapp";
@@ -23,14 +24,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="min-w-0 flex-1">
             <p className="truncate font-bold">{me.org.name}</p>
             <p className="truncate text-sm text-[#d8c9bf]">
-              {me.name}، {me.role === "owner" ? "المالك" : `كاشير ${me.branch.name}`}
+              {me.name}، {me.role === "owner" ? "المالك" : `${jobOf(me)} ${me.branch.name}`}
             </p>
           </div>
           <div className="lg:hidden">
             <LogoutButton />
           </div>
         </div>
-        <Nav owner={me.role === "owner"} />
+        <Nav
+          owner={me.role === "owner"}
+          allowed={(Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me, p))}
+        />
         <div className="mt-auto hidden p-5 lg:block">
           <LogoutButton />
         </div>

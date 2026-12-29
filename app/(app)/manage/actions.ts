@@ -7,6 +7,7 @@ import { requireOwner } from "@/lib/auth";
 import { isActivity } from "@/lib/activity";
 import { latinDigits, parsePrice } from "@/lib/money";
 import { parseChoices, type Choice } from "@/lib/options";
+import { PERMISSIONS, type Permission } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase";
 import type { FormState } from "./_ui/form";
 import { getBranches, getCashiers } from "./data";
@@ -162,23 +163,33 @@ export async function saveBarber(id: string | null, _: FormState, form: FormData
   redirect("/manage/barbers");
 }
 
+/** الصلاحيات المختارة. {} قبل ملف الصلاحيات، و null إذا ما بقى للموظف شاشة يفتحها. */
+function permissionsOf(form: FormData) {
+  if (!form.has("permissions")) return {};
+  const permissions = (Object.keys(PERMISSIONS) as Permission[]).filter((p) => form.has(`can_${p}`));
+  return permissions.some((p) => p === "sell" || p === "report" || p === "expenses") ? { permissions } : null;
+}
+const NO_SCREEN = "اختر البيع أو التقرير أو المصاريف على الأقل، عشان يلقى الموظف شاشة يفتحها";
+
 export async function addCashier(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireOwner();
   const named = nameOf(form);
   if (named.error !== undefined) return fail(named.error);
   const branch_id = await branchOf(form);
   if (!branch_id) return fail("اختر الفرع");
+  const allowed = permissionsOf(form);
+  if (!allowed) return fail(NO_SCREEN);
 
   const login = await createLogin(text(form, "email"), String(form.get("password") ?? ""));
   if ("error" in login) return login;
 
   const profile = await createAdminClient()!
     .from("profiles")
-    .insert({ user_id: login.id, org_id: me.org.id, role: "cashier", branch_id, name: named.name });
+    .insert({ user_id: login.id, org_id: me.org.id, role: "cashier", branch_id, name: named.name, ...allowed });
   if (profile.error) {
     console.error("cashier profile failed", profile.error.code, profile.error.message);
     await deleteLogin(login.id); // ما نترك حساباً بدون فرع
-    return fail("ما انضاف الكاشير. حاول مرة ثانية");
+    return fail("ما انضاف المستخدم. حاول مرة ثانية");
   }
   redirect("/manage/cashiers");
 }
@@ -192,6 +203,8 @@ export async function saveCashier(id: string, _: FormState, form: FormData): Pro
   if (!cashier) return fail("هذا الحساب غير موجود");
   const branch_id = await branchOf(form, cashier.branch.id);
   if (!branch_id) return fail("اختر الفرع");
+  const allowed = permissionsOf(form);
+  if (!allowed) return fail(NO_SCREEN);
 
   const password = String(form.get("password") ?? "");
   if (password) {
@@ -203,7 +216,7 @@ export async function saveCashier(id: string, _: FormState, form: FormData): Pro
   const error = problem(
     await db
       .from("profiles")
-      .update({ name: named.name, branch_id, active: form.has("active") })
+      .update({ name: named.name, branch_id, active: form.has("active"), ...allowed })
       .eq("user_id", cashier.id)
       .select("user_id"),
   );

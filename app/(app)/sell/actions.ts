@@ -11,6 +11,7 @@ const MESSAGES: Record<string, string> = {
   reward_unavailable: "رصيد العميل ما يكفي للمكافأة الآن",
   loyalty_off: "نظام الولاء توقف. شيل رقم العميل وأتمم البيع",
   invalid_customer: "بيانات العميل غير صحيحة. راجع الجوال",
+  discount_permission: "ما عندك صلاحية الخصم. شيل الخصم أو كلّم المالك",
   worker_required: "اختر الموظف. البيع بدون موظف غير مسموح",
   discount_not_allowed: "الخصم أكثر من المسموح لك",
   invalid_discount: "الخصم غير صحيح. راجعه",

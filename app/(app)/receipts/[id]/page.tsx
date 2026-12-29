@@ -5,6 +5,7 @@ import { wordsOf } from "@/lib/activity";
 import { requireMe } from "@/lib/auth";
 import { businessDay } from "@/lib/day";
 import { cardText, type Card } from "@/lib/loyalty";
+import { can } from "@/lib/permissions";
 import { formatPrice } from "@/lib/money";
 import { PAYMENTS, formatTime, type Sale } from "@/lib/sales";
 import { createClient } from "@/lib/supabase";
@@ -40,7 +41,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const loyalty = customer && customer.every > 0 && !sale.voided_at ? cardText(customer) : null;
 
   const sameDay = sale.business_day === businessDay(new Date(), me.org.timezone, me.org.day_start_hour);
-  const canVoid = !sale.voided_at && (me.role === "owner" || sameDay);
+  const canVoid = !sale.voided_at && (can(me, "void_any") || (sameDay && can(me, "void")));
 
   const text = [
     me.org.name,
@@ -105,12 +106,14 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
         <p className="mt-2 text-center text-sm text-muted">هذا إيصال وليس فاتورة ضريبية</p>
       </article>
       <div className="mt-4 grid gap-2 print:hidden">
-        <Link
-          href={`/sell?branch=${sale.branch_id}`}
-          className="grid min-h-13 place-items-center rounded-xl bg-action font-bold text-white"
-        >
-          عملية جديدة
-        </Link>
+        {can(me, "sell") && (
+          <Link
+            href={`/sell?branch=${sale.branch_id}`}
+            className="grid min-h-13 place-items-center rounded-xl bg-action font-bold text-white"
+          >
+            عملية جديدة
+          </Link>
+        )}
         <PrintButton />
       </div>
       {me.role === "owner" && (

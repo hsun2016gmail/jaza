@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { wordsOf } from "@/lib/activity";
-import { requireMe } from "@/lib/auth";
+import { requireCan } from "@/lib/auth";
 import type { Choice } from "@/lib/options";
+import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase";
 import { sellingStopped } from "@/lib/subscription";
 import { SaleForm } from "./form";
@@ -15,7 +16,7 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
 
   // رحلة وحدة لكل البيانات. قاعدة البيانات ترجع للكاشير فرعه وأسعاره فقط
   const [me, found, services, barbers] = await Promise.all([
-    requireMe(),
+    requireCan("sell"),
     db.from("branches").select("id, name").eq("active", true).order("name"),
     db.from("services").select("*, own:branch_service_prices(branch_id, price)").eq("active", true).order("name"),
     db.from("barbers").select("*").eq("active", true).order("name"),
@@ -89,7 +90,7 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
           words={words}
           loyalty={!!me.org.loyalty_every}
           optional={!!me.org.sell_without_worker}
-          maxDiscount={me.org.cashier_max_discount === undefined ? 0 : me.role === "owner" ? 100 : me.org.cashier_max_discount}
+          maxDiscount={me.org.cashier_max_discount === undefined || !can(me, "discount") ? 0 : me.role === "owner" ? 100 : me.org.cashier_max_discount}
         />
       )}
     </>

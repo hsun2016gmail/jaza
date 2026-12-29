@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { wordsOf } from "@/lib/activity";
 import { requireMe } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 import { formatPrice } from "@/lib/money";
 import { PAYMENTS, formatTime, type Sale } from "@/lib/sales";
 import { createClient } from "@/lib/supabase";
@@ -24,6 +25,7 @@ export default async function ReceiptsPage() {
   return (
     <>
       <h1 className="text-xl font-bold">آخر العمليات</h1>
+      {!can(me, "report") && <p className="mt-1 text-muted">تظهر لك عملياتك أنت اليوم.</p>}
       {data.length === 0 && (
         <p className="mt-4 rounded-2xl border border-line bg-white p-4 text-muted">
           ما فيه عمليات بعد. أول عملية بيع تظهر هنا.

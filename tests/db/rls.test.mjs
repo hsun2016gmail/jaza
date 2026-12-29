@@ -702,3 +702,62 @@ test("الولاء: الأختام من العمليات، والمكافأة م
   assert.equal((await admin("select count(*)::int n from customers where phone = $1 or name = 'فهد'", [phone]))[0].n, 0);
   await set(U.owner, "loyalty_every = 0");
 });
+
+test("الصلاحيات: المالك يحددها، وقاعدة البيانات تفرض كل وحدة", async () => {
+  await db.exec(read("../../supabase/migrations/20261230000000_permissions.sql")); // إعادة التشغيل آمنة
+  const set = (list, by = U.owner, who = U.cashier1) => as(by, "update profiles set permissions = $1 where user_id = $2", [list, who]);
+  const all = ["sell", "void", "discount", "report", "expenses"];
+  const [me] = await as(U.cashier1, "select permissions from profiles");
+  assert.deepEqual(me.permissions, all); // الحسابات الحالية ما تغيّرت
+
+  // ما أحد يرفع صلاحياته بنفسه، ولا مالك منشأة ثانية
+  for (const by of [U.cashier1, U.cashier2, U.otherOwner]) assert.equal((await set(["void_any"], by)).affected, 0);
+  await assert.rejects(set(["admin"]), /check constraint/);
+  await assert.rejects(set([null]), /check constraint/);
+
+  const spend = (u = U.cashier1) => as(u, "select add_expense($1, 'supplies', 500, '', $2, $3) id", [X.b1, X.day, randomUUID()]);
+  X.day = (await admin("select private.business_day($1, now())::text d", [X.org]))[0].d;
+  const count = async (sql, u = U.cashier1) => (await as(u, `select count(*)::int n from ${sql}`))[0].n;
+  await spend();
+  const others = await sell(U.owner);
+  const past = (await admin(
+    `insert into sales (org_id, branch_id, branch_name, receipt_no, cashier_id, cashier_name, payment, total, business_day, request_id)
+     values ($1, $2, 'x', 88001, $3, 'x', 'cash', 1000, '2026-01-02', $4) returning id`, [X.org, X.b1, U.cashier1, randomUUID()]))[0].id;
+
+  await set(["sell"]);
+  const own = await sell(U.cashier1);
+  const visible = (await as(U.cashier1, "select id, cashier_id, business_day::text d from sales"));
+  assert.ok(visible.some((s) => s.id === own.id) && visible.every((s) => s.cashier_id === U.cashier1 && s.d === X.day));
+  assert.equal(await count(`sale_items where sale_id = '${others.id}'`), 0);
+  assert.equal(await count("expenses"), 0);
+  await assert.rejects(spend(), /not_allowed/);
+  await assert.rejects(cancel(U.cashier1, own.id), /not_allowed/);
+  await as(U.owner, "update organizations set cashier_max_discount = 50 where id = $1", [X.org]);
+  const off = () => as(U.cashier1, "select * from create_sale($1, $2, 'cash', $3, 3900, $4, 100)", [X.b1, X.barber1, JSON.stringify([{ service_id: X.cut, qty: 1 }]), randomUUID()]);
+  await assert.rejects(off(), /discount_permission/);
+  await set(["sell", "discount", "void"]);
+  await off();
+  await assert.rejects(cancel(U.cashier1, others.id), /sale_not_found/); // ما يشوفها فما يلغيها
+  await assert.rejects(cancel(U.cashier1, past), /sale_not_found|void_day_passed/);
+  await cancel(U.cashier1, own.id);
+
+  // المحاسب: يشوف وما يبيع
+  await set(["report", "expenses"]);
+  await assert.rejects(sell(U.cashier1), /not_allowed/);
+  await assert.rejects(as(U.cashier1, "select customer_card('966500000001')"), /not_allowed/);
+  assert.equal(await count(`sales where id in ('${others.id}', '${past}')`), 2);
+  assert.equal(await count("sales where branch_id <> (select id from branches)"), 0);
+  assert.ok((await count("expenses")) > 0);
+  const [spent] = await spend();
+  await set(["report"]);
+  await assert.rejects(as(U.cashier1, "select void_expense($1, 'سجلته غلط')", [spent.id]), /not_allowed/);
+
+  // المشرف: يلغي أيام سابقة من فرعه فقط
+  await set([...all, "void_any"]);
+  const elsewhere = await sell(U.owner, { branch: X.b2, barber: X.barber2, total: 5000 });
+  await assert.rejects(cancel(U.cashier1, elsewhere.id), /sale_not_found/);
+  await cancel(U.cashier1, past);
+  await set(all);
+  // المالك والاشتراك العادي ما تأثروا
+  await cancel(U.owner, others.id);
+});

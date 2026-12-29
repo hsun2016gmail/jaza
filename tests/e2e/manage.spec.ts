@@ -85,7 +85,7 @@ test("كاشير جديد يدخل بحسابه، وتغيير كلمة المر
   await owner(page);
   const name = unique("كاشير");
   const email = `${name.split(" ")[1]}@example.com`;
-  const account = { "اسم الكاشير": name, "البريد": email, "كلمة المرور": "short" };
+  const account = { "اسم الموظف": name, "البريد": email, "كلمة المرور": "short" };
   await add(page, "cashiers", account, "فرعهم");
   await expect(page.getByText("كلمة المرور لازم 8 أحرف أو أكثر")).toBeVisible();
   await add(page, "cashiers", { ...account, "كلمة المرور": "first-pass-1" }, "فرعهم");
