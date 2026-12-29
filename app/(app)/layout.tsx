@@ -7,6 +7,7 @@ import { sellingStopped, STOPPED } from "@/lib/subscription";
 import { SUPPORT_WHATSAPP } from "@/lib/contact";
 import { whatsappLink } from "@/lib/whatsapp";
 import { Logo } from "../logo";
+import { ShopLogo } from "../shop-logo";
 import { LogoutButton } from "../logout-button";
 import { Nav } from "./nav";
 
@@ -19,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <header className="bg-ink text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto print:hidden">
         <div className="flex items-center gap-3 px-4 py-3 lg:px-5 lg:py-5">
           <Link href="/home" aria-label="جازة">
-            <Logo />
+            {me.org.logo_id ? <ShopLogo id={me.org.logo_id} className="size-12 rounded-2xl bg-white p-1" /> : <Logo />}
           </Link>
           <div className="min-w-0 flex-1">
             <p className="truncate font-bold">{me.org.name}</p>

@@ -4,6 +4,8 @@ import { wordsOf } from "@/lib/activity";
 import { requireCan } from "@/lib/auth";
 import type { Choice } from "@/lib/options";
 import { can } from "@/lib/permissions";
+import type { Card } from "@/lib/loyalty";
+import { UUID } from "@/lib/shop";
 import { createClient } from "@/lib/supabase";
 import { sellingStopped } from "@/lib/subscription";
 import { SaleForm } from "./form";
@@ -11,15 +13,19 @@ import { SaleForm } from "./form";
 export const metadata: Metadata = { title: "البيع" };
 
 export default async function SellPage({ searchParams }: PageProps<"/sell">) {
-  const { branch: wanted } = await searchParams;
+  const { branch: wanted, card } = await searchParams;
   const db = await createClient();
 
   // رحلة وحدة لكل البيانات. قاعدة البيانات ترجع للكاشير فرعه وأسعاره فقط
-  const [me, found, services, barbers] = await Promise.all([
+  const [me, found, services, barbers, customer] = await Promise.all([
     requireCan("sell"),
     db.from("branches").select("id, name").eq("active", true).order("name"),
     db.from("services").select("*, own:branch_service_prices(branch_id, price)").eq("active", true).order("name"),
     db.from("barbers").select("*").eq("active", true).order("name"),
+    // الكاشير صوّر رمز بطاقة العميل
+    typeof card === "string" && UUID.test(card)
+      ? db.rpc("customer_by_card", { p_token: card }).then((r) => r.data as Card | null)
+      : null,
   ]);
   if (sellingStopped(me.org)) return <Notice>ما تقدر تسجّل عمليات جديدة حالياً.</Notice>;
   const error = found.error ?? services.error ?? barbers.error;
@@ -83,7 +89,8 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
         </Notice>
       ) : (
         <SaleForm
-          key={branch.id}
+          key={`${branch.id}${customer?.token ?? ""}`}
+          customer={customer}
           branchId={branch.id}
           services={priced}
           barbers={team}

@@ -9,6 +9,7 @@ import { discountOf, discountProblem, type Unit } from "@/lib/discount";
 import { lineKey, priceLine, type Line, type Priced } from "@/lib/options";
 import { PAYMENTS, type Payment } from "@/lib/sales";
 import { Icon } from "../icons";
+import type { Card } from "@/lib/loyalty";
 import { whatsappNumber } from "@/lib/whatsapp";
 import { createSale } from "./actions";
 import { CustomerBox, NOBODY, type Customer } from "./customer";
@@ -23,6 +24,7 @@ export function SaleForm({
   services,
   barbers,
   words,
+  customer: known,
   loyalty,
   optional,
   maxDiscount,
@@ -31,6 +33,8 @@ export function SaleForm({
   services: Priced[];
   barbers: Option[];
   words: Words;
+  /** من رمز بطاقته */
+  customer?: Card | null;
   /** نظام الولاء مفعّل */
   loyalty: boolean;
   /** البيع بدون تحديد الموظف مسموح */
@@ -48,7 +52,7 @@ export function SaleForm({
   const [discountOpen, setDiscountOpen] = useState(false);
   const [discountText, setDiscountText] = useState("");
   const [unit, setUnit] = useState<Unit>("amount");
-  const [customer, setCustomer] = useState<Customer>(NOBODY);
+  const [customer, setCustomer] = useState<Customer>(known ? { ...NOBODY, phone: `+${known.phone}`, card: known } : NOBODY);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   // نفس الرقم مع إعادة المحاولة فلا تتكرر العملية، ورقم جديد إذا تغيّرت العملية نفسها

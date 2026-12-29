@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import type { Shop } from "./shop";
 import { can, homeOf, type Permission } from "./permissions";
 import { createClient } from "./supabase";
 
@@ -23,7 +24,8 @@ type Person = {
     /** عدد الأختام للمكافأة. صفر = الولاء موقوف، وناقصة لين يتشغّل ملف الولاء */
     loyalty_every?: number;
     loyalty_value?: number;
-  };
+    loyalty_reward?: string;
+  } & Shop;
 };
 export type Me =
   | (Person & { role: "owner"; branch: null })

@@ -43,6 +43,7 @@ export default async function HomePage() {
   const next = steps.find((s) => !s.done);
 
   const unused = [
+    me.org.logo_id === null && { name: "شعارك وبيانات المحل", text: "الشعار والسجل التجاري وأرقام التواصل على كل إيصال", href: "/manage/shop" },
     me.org.loyalty_every === 0 && { name: "نظام الولاء", text: "ختم مع كل عملية، ومكافأة ترجّع العميل لك", href: "/manage/loyalty" },
     me.org.cashier_max_discount === 0 && {
       name: "خصم الكاشير",

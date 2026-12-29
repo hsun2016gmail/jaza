@@ -41,7 +41,7 @@ test("لوحة المالك: أرقام اليوم والمقارنة والأس
   await expect(page.getByRole("region", { name: "الأكثر مبيعاً هذا الأسبوع" })).toContainText("3 مرة");
   await expect(page.getByRole("region", { name: "أفضل الحلاقين هذا الأسبوع" })).toContainText("خالد");
   await expect(page.getByRole("region", { name: "الفروع اليوم" })).toContainText(two.name);
-  await expect(page.getByRole("region", { name: "مزايا عندك ما استخدمتها" }).getByRole("link")).toHaveCount(5);
+  await expect(page.getByRole("region", { name: "مزايا عندك ما استخدمتها" }).getByRole("link")).toHaveCount(6);
   expect(await fits(page)).toBe(true);
 });
 

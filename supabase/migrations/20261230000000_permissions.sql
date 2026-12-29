@@ -91,4 +91,15 @@ begin
   return (select private.card(id) from public.customers where org_id = me.org_id and phone = p_phone);
 end $$;
 
+-- نفس البطاقة برابطها، لما يصوّر الكاشير رمز العميل. ملف العميل بغير منشأته يرجع null.
+create or replace function public.customer_by_card(p_token uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare me public.profiles := private.loyalty_member(false);
+begin
+  if not private.can('sell') then raise exception 'not_allowed'; end if;
+  return (select private.card(id) from public.customers where org_id = me.org_id and token = p_token);
+end $$;
+revoke all on function public.customer_by_card(uuid) from public, anon, service_role;
+grant execute on function public.customer_by_card(uuid) to authenticated;
+
 notify pgrst, 'reload schema';

@@ -73,7 +73,7 @@ export function CustomerBox({ value, onChange }: { value: Customer; onChange: (c
               onClick={() => onChange({ ...value, redeem: !value.redeem })}
               className="mt-3 min-h-12 w-full rounded-xl border-2 border-green-800 px-3 font-bold text-green-800 aria-pressed:bg-green-800 aria-pressed:text-white"
             >
-              {value.redeem ? "✓ المكافأة مستخدمة" : `استخدم المكافأة: خصم حتى ${formatPrice(card.value)}`}
+              {value.redeem ? "✓ المكافأة مستخدمة" : `استخدم المكافأة: ${card.reward ? `${card.reward}، ` : ""}خصم حتى ${formatPrice(card.value)}`}
             </button>
           )}
         </div>

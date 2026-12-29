@@ -57,7 +57,7 @@ test("بعد نهاية اليوم المالك فقط يلغي", async ({ page,
   await login(page, "cashier1");
   await expect(page.getByRole("heading", { name: /عملية جديدة/ })).toBeVisible();
   await page.goto(OLD_SALE);
-  await expect(page.getByText("المالك فقط يقدر يلغيها")).toBeVisible();
+  await expect(page.getByText("إلغاؤها يحتاج المالك أو المشرف")).toBeVisible();
   await expect(open(page)).toHaveCount(0);
 
   const owner = await (await browser.newContext()).newPage();

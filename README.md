@@ -62,7 +62,8 @@ select private.setup_organization(
 9. شغّل `supabase/migrations/20261229000000_services.sql` لتفعيل نشاط المنشأة والخصم والبيع بدون تحديد الموظف. الكلمات لكل نشاط في `lib/activity.ts`.
 10. شغّل `supabase/migrations/20261229100000_options.sql` لتفعيل التصنيفات والأنواع والإضافات ورقم الطلب اليومي.
 11. شغّل `supabase/migrations/20261229200000_loyalty.sql` لتفعيل نظام الولاء. إذا أعدت تشغيل الملفين 9 أو 10 بعده، أعد تشغيله بعدهما.
-12. شغّل `supabase/migrations/20261230000000_permissions.sql` للأدوار والصلاحيات. شغّله دائماً آخر واحد.
+12. شغّل `supabase/migrations/20261230000000_permissions.sql` للأدوار والصلاحيات. وإذا أعدت تشغيل ملف أقدم، أعد هذا بعده.
+13. شغّل `supabase/migrations/20261230100000_shop.sql` للشعار وبيانات المحل ونسخة الإيصال الرقمية.
 
 ## النشر للتجربة على Netlify
 

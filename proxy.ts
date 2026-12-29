@@ -4,6 +4,8 @@ import { supabaseEnv } from "@/lib/env";
 
 /** تفتح بدون دخول */
 const PUBLIC = ["/", "/login", "/signup", "/terms"];
+/** يفتحها العميل من رابطه: بطاقة الولاء والإيصال والشعار */
+const PUBLIC_PATHS = /^\/(c|r|logo)\/[^/]+$/;
 
 /** يجدد الجلسة مع كل طلب، ويحوّل غير المسجل لصفحة الدخول. الصلاحيات الفعلية في قاعدة البيانات. */
 export async function proxy(request: NextRequest) {
@@ -25,7 +27,8 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
 
   const response =
-    !data && !PUBLIC.includes(request.nextUrl.pathname)
+    !data && !PUBLIC.includes(request.nextUrl.pathname) &&
+    !PUBLIC_PATHS.test(request.nextUrl.pathname)
       ? NextResponse.redirect(new URL("/login", request.url), 303)
       : NextResponse.next({ request });
   for (const apply of changes) apply(response);

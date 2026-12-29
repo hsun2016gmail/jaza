@@ -250,12 +250,13 @@ export async function saveLoyalty(_: FormState, form: FormData): Promise<FormSta
   const every = Number(latinDigits(text(form, "every")) || NaN);
   const value = parsePrice(text(form, "value"), 1_000_000);
   if (on && !(Number.isInteger(every) && every >= 1 && every <= 50)) return fail("اكتب عدد العمليات بين 1 و50");
+  if (text(form, "reward").length > 60) return fail("اسم المكافأة طويل. اختصره إلى 60 حرفاً");
   if (on && (value === null || value < 100)) return fail("اكتب قيمة المكافأة، من ريال إلى 10,000 ريال");
   const db = await createClient();
   const error = problem(
     await db
       .from("organizations")
-      .update(on ? { loyalty_every: every, loyalty_value: value } : { loyalty_every: 0 })
+      .update(on ? { loyalty_every: every, loyalty_value: value, loyalty_reward: text(form, "reward") } : { loyalty_every: 0 })
       .eq("id", me.org.id)
       .select("id"),
   );
@@ -272,4 +273,34 @@ export async function forgetCustomer(id: string): Promise<FormState> {
   }
   revalidatePath("/manage/loyalty");
   return fail("");
+}
+
+export async function saveShop(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireOwner();
+  const digits = (name: string) => latinDigits(text(form, name)).replace(/[\s()-]/g, "");
+  const cr_number = digits("cr");
+  if (cr_number && !/^\d{10}$/.test(cr_number)) return fail("رقم السجل التجاري 10 أرقام");
+  const [contact_phone, contact_phone2] = [digits("phone"), digits("phone2")];
+  for (const p of [contact_phone, contact_phone2])
+    if (p && !/^\+?\d{7,15}$/.test(p)) return fail("رقم التواصل غير صحيح. اكتبه مثل 0501234567 أو 920000000");
+  const [address, receipt_note] = [text(form, "address"), text(form, "note")];
+  if (address.length > 200 || receipt_note.length > 200) return fail("العنوان والعبارة حدهم 200 حرف");
+  const db = await createClient();
+  const error = problem(
+    await db
+      .from("organizations")
+      .update({ cr_number, contact_phone, contact_phone2, address, receipt_note })
+      .eq("id", me.org.id)
+      .select("id"),
+  );
+  if (error) return fail(error);
+  const logo = text(form, "logo"); // فاضي = بدون تغيير
+  if (logo) {
+    const saved = await db.rpc("set_logo", { p_image: logo === "remove" ? null : logo });
+    if (saved.error) {
+      console.error("set_logo failed", saved.error.code, saved.error.message);
+      return fail("انحفظت البيانات، لكن الشعار ما انحفظ. جرّب صورة ثانية");
+    }
+  }
+  redirect("/manage/shop?saved=1");
 }

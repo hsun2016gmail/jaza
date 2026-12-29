@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireOwner } from "@/lib/auth";
 import { formatPrice, latinDigits } from "@/lib/money";
+import { origin } from "@/lib/origin";
 import { createClient } from "@/lib/supabase";
 import { whatsappLink } from "@/lib/whatsapp";
 import { NotReady } from "../../accounts/_ui/parts";
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "العملاء والولاء" };
 
 type Row = {
   id: string;
+  token: string;
   phone: string;
   name: string;
   stamps: number;
@@ -30,7 +32,7 @@ export default async function LoyaltyPage({ searchParams }: PageProps<"/manage/l
   const digits = latinDigits(search).replace(/[\s+-]/g, "");
   const term = /^\d+$/.test(digits) ? digits.replace(/^0+/, "") : search;
   const db = await createClient();
-  const [{ org }, { data, error }] = await Promise.all([requireOwner(), db.rpc("list_customers", { p_search: term })]);
+  const [site, { org }, { data, error }] = await Promise.all([origin(), requireOwner(), db.rpc("list_customers", { p_search: term })]);
   if (org.loyalty_every === undefined) return <NotReady />;
   if (error) throw new Error(`تعذر قراءة العملاء: ${error.message}`);
   const customers = data as Row[];
@@ -61,6 +63,13 @@ export default async function LoyaltyPage({ searchParams }: PageProps<"/manage/l
             inputMode="numeric"
             defaultValue={org.loyalty_every || 9}
             hint="9 يعني العملية العاشرة عليها المكافأة."
+          />
+          <Field
+            label="اسم المكافأة (اختياري)"
+            name="reward"
+            maxLength={60}
+            defaultValue={org.loyalty_reward}
+            hint="يظهر للعميل في بطاقته، مثل: قهوة مجانية."
           />
           <Field
             label="قيمة المكافأة بالريال"
@@ -99,12 +108,19 @@ export default async function LoyaltyPage({ searchParams }: PageProps<"/manage/l
                 <div className="min-w-0">
                   <p className="font-bold break-words">{c.name || "بدون اسم"}</p>
                   <a
-                    href={whatsappLink(`السلام عليكم${c.name && ` ${c.name}`}، معك ${org.name}`, c.phone)}
+                    href={whatsappLink(`السلام عليكم${c.name && ` ${c.name}`}، هذه بطاقة الولاء حقتك في ${org.name}: ${site}/c/${c.token}`, c.phone)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-grid min-h-11 place-items-center font-medium text-action"
                   >
                     <bdi dir="ltr">+{c.phone}</bdi>
+                  </a>
+                  <a
+                    href={`/c/${c.token}`}
+                    target="_blank"
+                    className="ms-3 inline-grid min-h-11 place-items-center font-medium text-action"
+                  >
+                    بطاقته
                   </a>
                 </div>
                 <p className="shrink-0 text-end font-bold">

@@ -9,9 +9,10 @@
 alter table public.organizations
   add column if not exists loyalty_every smallint not null default 0 check (loyalty_every between 0 and 50),
   add column if not exists loyalty_value integer not null default 0 check (loyalty_value between 0 and 1000000),
+  add column if not exists loyalty_reward text not null default '' check (length(loyalty_reward) <= 60), -- مثل: قهوة مجانية
   drop constraint if exists loyalty_has_value;
 alter table public.organizations add constraint loyalty_has_value check (loyalty_every = 0 or loyalty_value >= 100);
-grant update (loyalty_every, loyalty_value) on public.organizations to authenticated;
+grant update (loyalty_every, loyalty_value, loyalty_reward) on public.organizations to authenticated;
 
 create table if not exists public.customers (
   id uuid primary key default gen_random_uuid(),
@@ -22,6 +23,8 @@ create table if not exists public.customers (
   unique (org_id, phone),
   unique (id, org_id)
 );
+-- رابط بطاقة العميل: رقم عشوائي طويل ما ينخمن، وما يحمل جواله
+alter table public.customers add column if not exists token uuid not null default gen_random_uuid() unique;
 alter table public.customers enable row level security;
 revoke all on public.customers from public, anon, authenticated;
 
@@ -46,8 +49,8 @@ $$;
 
 create or replace function private.card(p_customer uuid) returns jsonb
 language sql stable set search_path = '' as $$
-  select jsonb_build_object('phone', c.phone, 'name', c.name, 'stamps', private.stamps(c.id),
-    'every', o.loyalty_every, 'value', o.loyalty_value)
+  select jsonb_build_object('phone', c.phone, 'name', c.name, 'token', c.token, 'stamps', private.stamps(c.id),
+    'every', o.loyalty_every, 'value', o.loyalty_value, 'reward', o.loyalty_reward)
   from public.customers c join public.organizations o on o.id = c.org_id
   where c.id = p_customer and c.phone is not null
 $$;
@@ -79,14 +82,23 @@ begin
     where id = p_sale_id and org_id = me.org_id and (me.role = 'owner' or branch_id = me.branch_id));
 end $$;
 
+-- البطاقة اللي يفتحها العميل من رابطه بدون دخول: بدون جوال ولا مشتريات.
+create or replace function public.public_card(p_token uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select private.card(c.id) - 'phone' - 'token' || jsonb_build_object('org', o.name, 'activity', to_jsonb(o) ->> 'activity', 'logo', to_jsonb(o) ->> 'logo_id')
+  from public.customers c join public.organizations o on o.id = c.org_id
+  where c.token = p_token and c.phone is not null
+$$;
+
+drop function if exists public.list_customers(text);
 create or replace function public.list_customers(p_search text default '') returns table (
-  id uuid, phone text, name text, stamps integer, visits integer, spent bigint, last_day date, matching bigint
+  id uuid, token uuid, phone text, name text, stamps integer, visits integer, spent bigint, last_day date, matching bigint
 )
 language plpgsql stable security definer set search_path = '' as $$
 declare me public.profiles := private.loyalty_member(true);
 begin
   return query
-    select c.id, c.phone, c.name, private.stamps(c.id), s.visits, s.spent, s.last_day, count(*) over ()
+    select c.id, c.token, c.phone, c.name, private.stamps(c.id), s.visits, s.spent, s.last_day, count(*) over ()
     from public.customers c
     cross join lateral (
       select count(*)::integer visits, coalesce(sum(x.total), 0)::bigint spent, max(x.business_day) last_day
@@ -253,8 +265,9 @@ begin
 end $$;
 
 revoke all on function public.create_sale(uuid, uuid, public.payment_method, jsonb, integer, uuid, integer, jsonb), public.customer_card(text), public.sale_customer(uuid),
-  public.list_customers(text), public.forget_customer(uuid) from public, anon, service_role;
+  public.list_customers(text), public.forget_customer(uuid), public.public_card(uuid) from public, anon, service_role;
 grant execute on function public.create_sale(uuid, uuid, public.payment_method, jsonb, integer, uuid, integer, jsonb), public.customer_card(text), public.sale_customer(uuid),
   public.list_customers(text), public.forget_customer(uuid) to authenticated;
+grant execute on function public.public_card(uuid) to anon, authenticated;
 
 notify pgrst, 'reload schema';

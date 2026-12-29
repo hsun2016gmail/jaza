@@ -658,7 +658,17 @@ test("الولاء: الأختام من العمليات، والمكافأة م
   await assert.rejects(buy({ customer: { redeem: true }, total: 1000 }), /reward_unavailable/);
   const first = await buy({ customer: { name: "فهد" } });
   await buy({ user: U.cashier2, branch: X.b2, barber: X.barber2, total: 5000 }); // الفرع الثاني يكمل نفس البطاقة، والاسم يبقى
-  assert.deepEqual(await card(), { phone, name: "فهد", stamps: 2, every: 2, value: 3000 });
+  const { token, ...rest } = await card();
+  assert.deepEqual(rest, { phone, name: "فهد", stamps: 2, every: 2, value: 3000, reward: "" });
+  // رابط العميل بدون دخول: بدون جواله
+  const shown = async (t = token) => (await as(null, "select public_card($1) c", [t], "anon"))[0].c;
+  assert.deepEqual(await shown(), { name: "فهد", stamps: 2, every: 2, value: 3000, reward: "", org: (await admin("select name from organizations where id = $1", [X.org]))[0].name, activity: (await admin("select activity from organizations where id = $1", [X.org]))[0].activity, logo: null });
+  assert.equal(await shown(randomUUID()), null);
+  const scan = async (u) => (await as(u, "select customer_by_card($1) c", [token]))[0].c;
+  assert.equal((await scan(U.cashier2)).phone, phone);
+  assert.equal(await scan(U.otherOwner), null);
+  await assert.rejects(scan(U.stranger), /not_allowed/);
+  await assert.rejects(as(null, "select customer_by_card($1)", [token], "anon"), denied);
 
   await cancel(U.cashier1, first.id);
   assert.equal((await card()).stamps, 1);
@@ -699,6 +709,7 @@ test("الولاء: الأختام من العمليات، والمكافأة م
   await as(U.owner, "select forget_customer($1)", [row.id]);
   assert.equal((await as(U.owner, "select * from list_customers()")).length, 0);
   assert.equal(await of(U.owner), null);
+  assert.equal(await shown(), null);
   assert.equal((await admin("select count(*)::int n from customers where phone = $1 or name = 'فهد'", [phone]))[0].n, 0);
   await set(U.owner, "loyalty_every = 0");
 });
@@ -760,4 +771,38 @@ test("الصلاحيات: المالك يحددها، وقاعدة البيان�
   await set(all);
   // المالك والاشتراك العادي ما تأثروا
   await cancel(U.owner, others.id);
+});
+
+test("بيانات المحل: المالك فقط يعدّلها، والشعار صورة آمنة، ونسخة الإيصال بدون بيانات خاصة", async () => {
+  await db.exec(read("../../supabase/migrations/20261230100000_shop.sql"));
+  const logo = (u, image) => as(u, "select set_logo($1)", [image]);
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+  const id = async () => (await admin("select logo_id from organizations where id = $1", [X.org]))[0].logo_id;
+  const get = async (x) => (await as(null, "select get_logo($1) i", [x], "anon"))[0].i;
+  await assert.rejects(logo(U.cashier1, png), /not_allowed/);
+  for (const bad of ["data:image/svg+xml;base64,AAAA", "https://x.com/a.png", 'data:image/png;base64,AA"><script>', "data:image/png;base64," + "A".repeat(200001)])
+    await assert.rejects(logo(U.owner, bad), /check constraint/, bad.slice(0, 40));
+  await logo(U.owner, png);
+  const first = await id();
+  assert.equal(await get(first), png);
+  await logo(U.owner, "data:image/jpeg;base64,/9j/AAAA");
+  assert.notEqual(await id(), first);
+  assert.equal(await get(first), null);
+  await assert.rejects(as(U.owner, "select * from org_logos"), denied);
+  await assert.rejects(as(U.owner, "update organizations set logo_id = null"), denied);
+
+  assert.equal((await as(U.cashier1, "update organizations set address = 'x'")).affected, 0);
+  await assert.rejects(as(U.owner, "update organizations set cr_number = '123'"), /check constraint/);
+  await as(U.owner, "update organizations set cr_number = '1010101010', contact_phone = '0501234567'");
+  assert.equal((await admin("select count(*)::int n from organizations where cr_number <> ''"))[0].n, 1);
+
+  const sale = await sell(U.cashier1);
+  const open = async (x) => (await as(null, "select public_receipt($1) r", [x], "anon"))[0].r;
+  const r = await open(sale.id);
+  assert.deepEqual([r.org.cr_number, r.sale.total, r.sale.items.length], ["1010101010", 4000, 1]);
+  for (const hidden of ["cashier", "customer", "void_reason", "org_id"]) assert.ok(!JSON.stringify(r).includes(hidden), hidden);
+  assert.equal(await open(randomUUID()), null);
+  await assert.rejects(as(null, "select * from sales", [], "anon"), denied);
+  await logo(U.owner, null);
+  assert.equal(await id(), null);
 });
