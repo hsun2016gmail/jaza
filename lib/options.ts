@@ -2,7 +2,7 @@ import { parsePrice } from "./money.ts";
 
 /** نوع (مثل كبير) أو إضافة (مثل حليب شوفان). السعر زيادة بالهللة فوق سعر المنتج. */
 export type Choice = { name: string; price: number };
-export type Priced = { id: string; name: string; price: number; category: string; sizes: Choice[]; extras: Choice[] };
+export type Priced = { photo?: string | null; id: string; name: string; price: number; category: string; sizes: Choice[]; extras: Choice[] };
 /** سطر في الطلب. size فاضي إذا المنتج بدون أنواع. */
 export type Line = { id: string; size: string; extras: string[]; qty: number };
 

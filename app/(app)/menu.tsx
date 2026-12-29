@@ -24,6 +24,15 @@ const entriesOf = ({ items, admin, support }: Props): Entry[] => [
     ],
   },
   { name: items, icon: "box", href: "/manage/services" },
+  { name: "المنيو", icon: "qr", href: "/manage/menu" },
+  {
+    name: "المخزون",
+    icon: "stock",
+    pages: [
+      { href: "/stock", name: "الأصناف والكميات" },
+      { href: "/stock/recipes", name: `مكونات ${items}` },
+    ],
+  },
   {
     name: "المصاريف والرواتب",
     icon: "wallet",

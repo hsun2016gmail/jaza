@@ -1,5 +1,6 @@
 import { OptionFields } from "./options";
 import { Field, type Branch } from "../_ui/fields";
+import { ImageInput } from "../_ui/image-input";
 import type { Service } from "../data";
 
 const plain = (halalas?: number) => (halalas === undefined ? "" : String(halalas / 100));
@@ -9,17 +10,25 @@ export function ServiceFields({
   service,
   label,
   others,
+  photos,
+  describe,
 }: {
   branches: Branch[];
   service?: Service;
   label: string;
   /** بقية القائمة، للتصنيفات والنسخ. ناقصة إذا ما تشغّل ملف الإضافات */
   others?: Service[];
+  /** الصور جاهزة في قاعدة البيانات */
+  photos: boolean;
+  /** الوصف جاهز في قاعدة البيانات */
+  describe: boolean;
 }) {
   return (
     <>
       <Field label={`اسم ${label}`} name="name" defaultValue={service?.name} />
       <Field label="السعر الأساسي بالريال" name="price" inputMode="decimal" defaultValue={plain(service?.price)} />
+      {photos && <ImageInput photo name="photo" what="الصورة" current={service?.photo_id ? `/photo/${service.photo_id}` : null} />}
+      {describe && <Field label="الوصف (اختياري)" name="description" maxLength={200} defaultValue={service?.description} hint="يظهر للعميل في المنيو." />}
       {others && (
         <OptionFields
           category={service?.category}

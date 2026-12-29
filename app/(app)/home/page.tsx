@@ -6,6 +6,8 @@ import { dashboard, topItems } from "@/lib/dashboard";
 import { addDays, businessDay, formatDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
 import { PAYMENTS, type Payment } from "@/lib/sales";
+import { shortages } from "@/lib/stock";
+import { readStock } from "../stock/data";
 import { Icon, type IconName } from "../icons";
 import { WeekChart } from "./chart";
 import { readItems, readSetup, readSince } from "./data";
@@ -16,17 +18,20 @@ export default async function HomePage() {
   const now = new Date();
   // نتوقع توقيت المنشأة ونقرأ مع الحساب بنفس اللحظة، ويوم زيادة احتياطاً لو اختلف
   const guess = businessDay(now, "Asia/Riyadh", 5);
-  const [me, setup, sales, items] = await Promise.all([
+  const [me, setup, sales, items, stock] = await Promise.all([
     requireOwner(),
     readSetup(),
     readSince(addDays(guess, -14)),
     readItems(addDays(guess, -6)),
+    readStock(),
   ]);
   const words = wordsOf(me.org);
   const today = businessDay(now, me.org.timezone, me.org.day_start_hour);
   const d = dashboard(sales, today, now);
   const best = topItems(items);
   const workers = d.week.barbers.filter((b) => b.id !== "none").slice(0, 5);
+
+  const low = shortages(stock ?? [], setup.branches);
 
   const steps = [
     { done: setup.branches.length > 0, name: "أضف فرعك", href: "/manage/branches/new" },
@@ -43,6 +48,8 @@ export default async function HomePage() {
   const next = steps.find((s) => !s.done);
 
   const unused = [
+    me.org.menu_on === false && { name: "المنيو الرقمي", text: "باركود يفتح قائمتك بالصور والأسعار في جوال العميل", href: "/manage/menu" },
+    stock?.length === 0 && { name: "المخزون", text: "كل بيعة تنقص مكوناتها، وننبهك قبل ما يخلص الصنف", href: "/stock" },
     me.org.logo_id === null && { name: "شعارك وبيانات المحل", text: "الشعار والسجل التجاري وأرقام التواصل على كل إيصال", href: "/manage/shop" },
     me.org.loyalty_every === 0 && { name: "نظام الولاء", text: "ختم مع كل عملية، ومكافأة ترجّع العميل لك", href: "/manage/loyalty" },
     me.org.cashier_max_discount === 0 && {
@@ -143,6 +150,22 @@ export default async function HomePage() {
           </Link>
         ))}
       </nav>
+
+      {low.length > 0 && (
+        <Link href="/stock" className="flex items-center gap-3 rounded-2xl border border-red-700 bg-white p-4 lg:col-span-3">
+          <Icon name="stock" className="size-7 text-red-700" />
+          <span className="min-w-0">
+            <span className="block font-bold text-red-700">أصناف قاربت تخلص: {low.length}</span>
+            <span className="block text-sm break-words text-muted">
+              {low
+                .slice(0, 4)
+                .map((s) => `${s.item.name}${setup.branches.length > 1 ? ` (${s.branch.name})` : ""}`)
+                .join("، ")}
+              {low.length > 4 && "، وغيرها"}
+            </span>
+          </span>
+        </Link>
+      )}
 
       <section aria-labelledby="week" className={`${card} lg:col-span-2`}>
         <h2 id="week" className="font-bold">

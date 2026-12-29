@@ -59,6 +59,7 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
   const priced = services.data!.map((s) => ({
     id: s.id as string,
     name: s.name as string,
+    photo: (s.photo_id ?? null) as string | null,
     category: (s.category ?? "") as string,
     sizes: (s.sizes ?? []) as Choice[],
     extras: (s.extras ?? []) as Choice[],

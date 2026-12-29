@@ -25,6 +25,8 @@ type Person = {
     loyalty_every?: number;
     loyalty_value?: number;
     loyalty_reward?: string;
+    /** ناقصة لين يتشغّل ملف المنيو */
+    menu_on?: boolean;
   } & Shop;
 };
 export type Me =

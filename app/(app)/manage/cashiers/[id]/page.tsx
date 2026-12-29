@@ -2,12 +2,12 @@ import { createAdminClient } from "@/lib/admin";
 import { saveCashier } from "../../actions";
 import { ActiveBox, BranchSelect, Field } from "../../_ui/fields";
 import { ActionForm } from "../../_ui/form";
-import { getBranches, getCashiers, pick } from "../../data";
+import { getBranches, getCashiers, pick, stockReady } from "../../data";
 import { Permissions } from "../permissions";
 
 export default async function EditCashier({ params }: PageProps<"/manage/cashiers/[id]">) {
   const { id } = await params;
-  const [cashiers, branches] = await Promise.all([getCashiers(), getBranches()]);
+  const [cashiers, branches, stock] = await Promise.all([getCashiers(), getBranches(), stockReady()]);
   const cashier = pick(cashiers, id); // من نفس المنشأة، وبعدها فقط نقرأ بريده بالمفتاح السري
   const account = await createAdminClient()?.auth.admin.getUserById(cashier.id);
   const email = account?.data.user?.email;
@@ -27,7 +27,7 @@ export default async function EditCashier({ params }: PageProps<"/manage/cashier
         autoComplete="new-password"
         hint="اتركها فارغة إذا ما تبي تغيّرها."
       />
-      {cashier.permissions && <Permissions value={cashier.permissions} />}
+      {cashier.permissions && <Permissions stock={stock} value={cashier.permissions} />}
       <ActiveBox active={cashier.active} hint="إيقاف الحساب يمنعه من الدخول والبيع فوراً." />
     </ActionForm>
   );

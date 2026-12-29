@@ -8,6 +8,7 @@ import { isActivity } from "@/lib/activity";
 import { latinDigits, parsePrice } from "@/lib/money";
 import { parseChoices, type Choice } from "@/lib/options";
 import { PERMISSIONS, type Permission } from "@/lib/permissions";
+import { savePhoto } from "@/lib/save-photo";
 import { createClient } from "@/lib/supabase";
 import type { FormState } from "./_ui/form";
 import { getBranches, getCashiers } from "./data";
@@ -73,7 +74,11 @@ export async function saveService(id: string | null, _: FormState, form: FormDat
   const price = parsePrice(text(form, "price"));
   if (price === null) return fail("اكتب السعر الأساسي بشكل صحيح، مثل 40 أو 40.50");
 
-  const more: { category?: string; sizes?: Choice[]; extras?: Choice[] } = {};
+  const more: { description?: string; category?: string; sizes?: Choice[]; extras?: Choice[] } = {};
+  if (form.has("description")) {
+    more.description = text(form, "description");
+    if (more.description.length > 200) return fail("الوصف طويل، اختصره إلى 200 حرف");
+  }
   if (form.has("category")) {
     more.category = text(form, "category");
     if (more.category.length > 40) return fail("اسم التصنيف طويل، اختصره");
@@ -122,6 +127,8 @@ export async function saveService(id: string | null, _: FormState, form: FormDat
         : "انضافت للقائمة، لكن أسعار الفروع ما انحفظت. افتحها من القائمة وأكمل الأسعار",
     );
   }
+  const photo = await savePhoto("service", serviceId, form);
+  if (photo) return fail(photo);
   redirect("/manage/services");
 }
 
@@ -167,9 +174,9 @@ export async function saveBarber(id: string | null, _: FormState, form: FormData
 function permissionsOf(form: FormData) {
   if (!form.has("permissions")) return {};
   const permissions = (Object.keys(PERMISSIONS) as Permission[]).filter((p) => form.has(`can_${p}`));
-  return permissions.some((p) => p === "sell" || p === "report" || p === "expenses") ? { permissions } : null;
+  return permissions.some((p) => p === "sell" || p === "report" || p === "expenses" || p === "stock") ? { permissions } : null;
 }
-const NO_SCREEN = "اختر البيع أو التقرير أو المصاريف على الأقل، عشان يلقى الموظف شاشة يفتحها";
+const NO_SCREEN = "اختر البيع أو التقرير أو المصاريف أو المخزون على الأقل، عشان يلقى الموظف شاشة يفتحها";
 
 export async function addCashier(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireOwner();
@@ -303,4 +310,12 @@ export async function saveShop(_: FormState, form: FormData): Promise<FormState>
     }
   }
   redirect("/manage/shop?saved=1");
+}
+
+export async function saveMenu(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireOwner();
+  const db = await createClient();
+  const error = problem(await db.from("organizations").update({ menu_on: form.has("on") }).eq("id", me.org.id).select("id"));
+  if (error) return fail(error);
+  redirect("/manage/menu");
 }

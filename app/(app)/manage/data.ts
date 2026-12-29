@@ -29,6 +29,10 @@ export type Service = {
   category?: string;
   sizes?: Choice[];
   extras?: Choice[];
+  /** ناقصة لين يتشغّل ملف المخزون والصور */
+  photo_id?: string | null;
+  /** ناقص لين يتشغّل ملف المنيو */
+  description?: string;
   prices: { branch_id: string; price: number }[];
 };
 export type Barber = { sells?: boolean; id: string; name: string; active: boolean; branch: { id: string; name: string } };
@@ -41,6 +45,10 @@ export const getServices = () =>
 /** هل تشغّل ملف الإضافات في قاعدة البيانات؟ */
 export async function optionsReady() {
   return !(await (await createClient()).from("services").select("category").limit(1)).error;
+}
+/** هل تشغّل ملف المخزون؟ صلاحيته ما تنحفظ قبله */
+export async function stockReady() {
+  return !(await (await createClient()).from("stock_items").select("id").limit(1)).error;
 }
 export const getBarbers = () => read<Barber>("barbers", "*, branch:branches(id, name)");
 export async function getCashiers() {

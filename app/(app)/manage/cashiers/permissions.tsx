@@ -9,8 +9,9 @@ const HINTS: Partial<Record<Permission, string>> = {
 };
 
 /** الدور يعبّي الصلاحيات، وتقدر تغيّر أي وحدة منها. */
-export function Permissions({ value }: { value: string[] }) {
+export function Permissions({ value, stock }: { value: string[]; stock: boolean }) {
   const [chosen, setChosen] = useState(value);
+  const known = (p: string) => stock || p !== "stock";
   const job = jobOf({ permissions: chosen });
   return (
     <fieldset className="rounded-xl border border-line p-3">
@@ -25,7 +26,7 @@ export function Permissions({ value }: { value: string[] }) {
             key={j.name}
             type="button"
             aria-pressed={job === j.name}
-            onClick={() => setChosen(j.permissions)}
+            onClick={() => setChosen(j.permissions.filter(known))}
             className="min-h-12 rounded-xl border border-line px-2 font-medium aria-pressed:border-action aria-pressed:bg-action aria-pressed:text-white"
           >
             {j.name}
@@ -34,7 +35,7 @@ export function Permissions({ value }: { value: string[] }) {
       </div>
       {job === CUSTOM && <p className="mt-2 text-sm text-muted">صلاحيات خاصة لهذا الموظف.</p>}
       <div className="mt-2">
-        {(Object.keys(PERMISSIONS) as Permission[]).map((p) => (
+        {(Object.keys(PERMISSIONS) as Permission[]).filter(known).map((p) => (
           <label key={p} className="flex min-h-11 items-center gap-3">
             <input
               type="checkbox"

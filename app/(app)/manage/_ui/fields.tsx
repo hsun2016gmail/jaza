@@ -58,6 +58,7 @@ export type Branch = {
   name: string;
   active: boolean;
   /** غير موجودة لين يتشغّل ملف المراجعة في قاعدة البيانات */
+  menu_id?: string;
   camera_name?: string;
   camera_offset_minutes?: number;
 };

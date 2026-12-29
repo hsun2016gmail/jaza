@@ -13,6 +13,7 @@ import type { Card } from "@/lib/loyalty";
 import { whatsappNumber } from "@/lib/whatsapp";
 import { createSale } from "./actions";
 import { CustomerBox, NOBODY, type Customer } from "./customer";
+import { Photo } from "../../photo";
 import { Customize } from "./customize";
 
 type Option = { id: string; name: string };
@@ -129,6 +130,8 @@ export function SaleForm({
     });
   }
 
+  const photos = shown.some((s) => s.photo); // المربعات تبقى بنفس الشكل لو بعضها بدون صورة
+
   return (
     <form
       onSubmit={submit}
@@ -166,12 +169,16 @@ export function SaleForm({
                   onClick={() => (custom ? setOpen(s.id) : change(plain, 1))}
                   className={`flex h-full min-h-36 w-full flex-col rounded-2xl border-2 p-3 text-start transition-transform active:scale-[0.97] motion-reduce:transition-none ${qty ? "border-action bg-[#fff3ea]" : "border-transparent bg-white shadow-sm"}`}
                 >
-                  <span
-                    aria-hidden
-                    className="grid size-10 place-items-center rounded-xl bg-[#f9e3d5] text-lg font-bold text-[#8a3500]"
-                  >
-                    {s.name.trim()[0]}
-                  </span>
+                  {s.photo ? (
+                    <Photo id={s.photo} className="aspect-4/3 w-full rounded-xl" />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className={`grid place-items-center rounded-xl bg-[#f9e3d5] font-bold text-[#8a3500] ${photos ? "aspect-4/3 w-full text-3xl" : "size-10 text-lg"}`}
+                    >
+                      {s.name.trim()[0]}
+                    </span>
+                  )}
                   <span className="mt-2 w-full font-medium break-words">{s.name}</span>
                   <span className="mt-auto pt-2 text-lg font-bold">
                     {s.sizes.length > 1 && <span className="text-sm font-normal text-muted">من </span>}
@@ -179,7 +186,7 @@ export function SaleForm({
                   </span>
                 </button>
                 {qty > 0 && (
-                  <div className="absolute end-3 top-3 flex items-center gap-2">
+                  <div className="absolute end-4 top-4 flex items-center gap-2">
                     {!detailed && <Step label={`أنقص ${s.name}`} sign="−" onClick={() => change(plain, -1)} />}
                     <output
                       aria-label={`عدد ${s.name}`}

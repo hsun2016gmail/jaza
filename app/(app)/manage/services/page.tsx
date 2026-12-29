@@ -18,6 +18,7 @@ export default async function ServicesPage() {
         title: s.name,
         side: formatPrice(s.price),
         active: s.active,
+        photo: s.photo_id,
         note: [
           s.category,
           ...branches.flatMap((b) => {

@@ -3,8 +3,8 @@ import { requireOwner } from "@/lib/auth";
 import { NotReady } from "../../accounts/_ui/parts";
 import { saveShop } from "../actions";
 import { Field } from "../_ui/fields";
+import { ImageInput } from "../_ui/image-input";
 import { ActionForm } from "../_ui/form";
-import { LogoInput } from "./logo-input";
 
 export const metadata: Metadata = { title: "الشعار وبيانات المحل" };
 
@@ -20,7 +20,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/manage/shop
       )}
       <ActionForm title="الشعار وبيانات المحل" action={saveShop} back="/manage/services">
         <p className="leading-7 text-muted">تظهر على كل إيصال. اترك أي خانة فارغة إذا ما تبغاها تظهر.</p>
-        <LogoInput key={org.logo_id} current={org.logo_id ?? null} />
+        <ImageInput key={org.logo_id} name="logo" what="الشعار" current={org.logo_id ? `/logo/${org.logo_id}` : null} />
         <Field label="رقم السجل التجاري" name="cr" inputMode="numeric" dir="ltr" defaultValue={org.cr_number} hint="10 أرقام." />
         <Field label="رقم التواصل" name="phone" type="tel" dir="ltr" defaultValue={org.contact_phone} />
         <Field label="رقم ثاني" name="phone2" type="tel" dir="ltr" defaultValue={org.contact_phone2} />

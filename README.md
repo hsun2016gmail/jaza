@@ -64,6 +64,8 @@ select private.setup_organization(
 11. شغّل `supabase/migrations/20261229200000_loyalty.sql` لتفعيل نظام الولاء. إذا أعدت تشغيل الملفين 9 أو 10 بعده، أعد تشغيله بعدهما.
 12. شغّل `supabase/migrations/20261230000000_permissions.sql` للأدوار والصلاحيات. وإذا أعدت تشغيل ملف أقدم، أعد هذا بعده.
 13. شغّل `supabase/migrations/20261230100000_shop.sql` للشعار وبيانات المحل ونسخة الإيصال الرقمية.
+14. شغّل `supabase/migrations/20261231000000_stock.sql` للمخزون والصور.
+15. شغّل `supabase/migrations/20261231100000_menu.sql` للمنيو الرقمي.
 
 ## النشر للتجربة على Netlify
 

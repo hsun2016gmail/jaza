@@ -13,7 +13,7 @@ export default async function EditService({ params }: PageProps<"/manage/service
   const words = wordsOf(me.org);
   return (
     <ActionForm title={words.edit} action={saveService.bind(null, service.id)} back="/manage/services">
-      <ServiceFields branches={branches} service={service} label={words.theItem} others={service.category === undefined ? undefined : services} />
+      <ServiceFields branches={branches} service={service} photos={service.photo_id !== undefined} describe={service.description !== undefined} label={words.theItem} others={service.category === undefined ? undefined : services} />
       <ActiveBox active={service.active} hint={words.stopped} />
     </ActionForm>
   );

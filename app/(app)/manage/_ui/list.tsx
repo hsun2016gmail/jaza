@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { Photo } from "../../../photo";
 
-export type Row = { id: string; title: string; note?: string; side?: string; active: boolean };
+export type Row = { id: string; title: string; note?: string; side?: string; active: boolean; photo?: string | null };
 
 export function List({
   title,
@@ -37,7 +38,8 @@ export function List({
               prefetch={false} // القائمة طويلة، وتجهيز كل سطر مسبقاً يثقل الخادم
               className="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4"
             >
-              <span className="min-w-0">
+              {row.photo && <Photo id={row.photo} className="size-14 shrink-0 rounded-xl" />}
+              <span className="min-w-0 flex-1">
                 <span className="block font-medium break-words">{row.title}</span>
                 {row.note && <span className="block text-sm text-muted">{row.note}</span>}
               </span>

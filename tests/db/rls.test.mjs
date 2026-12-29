@@ -163,7 +163,7 @@ test("ما أحد يكتب على العمليات مباشرة، ولا يحذ�
     await assert.rejects(as(u, "update branches set next_receipt_no = 1"), denied);
   }
   for (const sql of ["delete from sale_items", "delete from sales", "update sales set total = 1", "update sale_items set price = 1", "truncate sales cascade"])
-    await assert.rejects(as(null, sql, [], "service_role"), /sale_is_immutable/, sql);
+    await assert.rejects(as(null, sql, [], "service_role"), /sale_is_immutable|permission denied for table stock_moves/, sql);
 });
 
 test("الإلغاء يحتاج سبباً، ومرة واحدة، والعملية تبقى", async () => {
@@ -805,4 +805,129 @@ test("بيانات المحل: المالك فقط يعدّلها، والشعا
   await assert.rejects(as(null, "select * from sales", [], "anon"), denied);
   await logo(U.owner, null);
   assert.equal(await id(), null);
+});
+
+test("المخزون: البيع ينقص المكونات والإلغاء يرجّعها، والحركات محمية وما تتكرر", async () => {
+  await db.exec(read("../../supabase/migrations/20261231000000_stock.sql"));
+  const grant = (list, who = U.cashier1) => as(U.owner, "update profiles set permissions = $1 where user_id = $2", [list, who]);
+  const all = ["sell", "void", "discount", "report", "expenses"];
+  const item = async (name, unit, u = U.owner, org = X.org) => (await as(u, "insert into stock_items (org_id, name, unit) values ($1, $2, $3) returning id", [org, name, unit]))[0].id;
+  const [milk, oat, cup] = [await item("حليب", "ml"), await item("شوفان", "ml"), await item("كوب", "piece")];
+  const foreign = await item("حليب", "ml", U.otherOwner, X.org2);
+  await assert.rejects(item("x", "g", U.cashier1), rls);
+  await assert.rejects(item("x", "kg"), /check constraint/);
+  await assert.rejects(as(U.owner, "update stock_items set unit = 'g'"), denied);
+
+  const move = (u, kind, qty, o = {}) => as(u, "select move_stock($1, $2, $3, $4, $5, $6, $7)", [o.branch ?? X.b1, o.item ?? milk, kind, qty, o.note ?? "", o.key ?? randomUUID(), o.to ?? null]);
+  const level = async (i = milk, b = X.b1) => Number((await admin("select qty from stock_levels where item_id = $1 and branch_id = $2", [i, b]))[0]?.qty ?? NaN);
+  const key = randomUUID();
+  await move(U.owner, "receive", 5000, { key });
+  await move(U.owner, "receive", 5000, { key }); // انقطع النت وانعاد الطلب
+  assert.equal(await level(), 5000);
+  await assert.rejects(move(U.owner, "waste", 100), /reason_required/);
+  await move(U.owner, "waste", 100.5, { note: "انكب" });
+  await move(U.owner, "count", 4000);
+  await move(U.owner, "transfer", 1000, { to: X.b2 });
+  assert.deepEqual([await level(), await level(milk, X.b2)], [3000, 1000]);
+  for (const [kind, qty] of [["receive", 0], ["receive", -5], ["count", null], ["receive", 1.234], ["sale", 5], ["receive", "NaN"]]) await assert.rejects(move(U.owner, kind, qty), /invalid_qty/, `${kind} ${qty}`);
+  await assert.rejects(move(U.owner, "transfer", 1, { to: X.b1 }), /invalid_branch/);
+  await assert.rejects(move(U.owner, "transfer", 1, { to: X.b3 }), /invalid_branch/);
+  await assert.rejects(move(U.owner, "receive", 1, { item: foreign }), /not_allowed/);
+  await assert.rejects(move(U.otherOwner, "receive", 1), /not_allowed/);
+
+  // المكونات: أساس، ونوع يزيد، وإضافة تستبدل
+  const drink = (await as(U.owner, "insert into services (org_id, name, price, sizes, extras) values ($1, 'لاتيه المخزون', 1500, $2, $3) returning id",
+    [X.org, JSON.stringify([{ name: "وسط", price: 0 }, { name: "كبير", price: 300 }]), JSON.stringify([{ name: "شوفان", price: 200 }])]))[0].id;
+  const recipe = (u, lines, service = drink) => as(u, "select set_recipe($1, $2)", [service, JSON.stringify(lines)]);
+  const lines = [
+    { choice: "", item_id: milk, qty: 200 }, { choice: "", item_id: cup, qty: 1 }, { choice: "كبير", item_id: milk, qty: 100 },
+    { choice: "شوفان", item_id: oat, qty: 250 }, { choice: "شوفان", item_id: milk, qty: -999 },
+  ];
+  await recipe(U.owner, lines);
+  await assert.rejects(recipe(U.cashier1, []), /not_allowed/);
+  await assert.rejects(recipe(U.otherOwner, []), /not_allowed/);
+  await assert.rejects(recipe(U.owner, [{ item_id: foreign, qty: 1 }]), /foreign key/);
+  await assert.rejects(recipe(U.owner, [{ item_id: milk, qty: -1 }]), /check constraint/);
+  assert.equal((await as(U.owner, "select * from service_recipes")).length, 5); // الغلط ما مسح القديم
+  assert.equal((await as(U.cashier1, "select * from service_recipes")).length, 0);
+
+  await grant(all); // الكاشير بدون صلاحية المخزون، وبيعه ينقصه مع ذلك
+  const items = [{ service_id: drink, qty: 2, size: "كبير" }, { service_id: drink, qty: 1, size: "وسط", extras: ["شوفان"] }];
+  const saleKey = randomUUID();
+  const sale = await sell(U.cashier1, { items, total: 1800 * 2 + 1700, key: saleKey });
+  await sell(U.cashier1, { items, total: 1800 * 2 + 1700, key: saleKey });
+  assert.deepEqual([await level(), await level(oat), await level(cup)], [2400, -250, -3]); // ما يوقف البيع لو خلص
+  await sell(U.cashier1); // بدون مكونات
+  assert.equal(await level(), 2400);
+  for (const t of ["stock_items", "stock_levels", "stock_moves"]) assert.equal((await as(U.cashier1, `select * from ${t}`)).length, 0, t);
+  await assert.rejects(move(U.cashier1, "receive", 1), /not_allowed/);
+  await cancel(U.cashier1, sale.id);
+  assert.deepEqual([await level(), await level(oat), await level(cup)], [3000, 0, 0]);
+
+  // صاحب الصلاحية: فرعه فقط، وبدون نقل
+  await grant([...all, "stock"]);
+  await move(U.cashier1, "count", 10, { item: cup });
+  assert.equal(await level(cup), 10);
+  await assert.rejects(move(U.cashier1, "receive", 1, { branch: X.b2 }), /not_allowed/);
+  await assert.rejects(move(U.cashier1, "transfer", 1, { to: X.b2 }), /not_allowed/);
+  assert.ok((await as(U.cashier1, "select branch_id from stock_moves")).every((m) => m.branch_id === X.b1));
+  assert.ok((await as(U.cashier1, "select branch_id from stock_levels")).every((m) => m.branch_id === X.b1));
+  assert.equal((await as(U.otherOwner, "select * from stock_items")).length, 1);
+  for (const sql of ["insert into stock_moves (org_id) values (null)", "update stock_moves set qty = 1", "delete from stock_moves", "update stock_levels set qty = 1", "delete from service_recipes", "delete from stock_items"])
+    await assert.rejects(as(U.owner, sql), denied, sql);
+  await assert.rejects(as(null, "select * from stock_items", [], "anon"), denied);
+  // الرصيد يساوي مجموع حركاته دائماً
+  assert.equal((await admin("select count(*)::int n from stock_levels l where qty <> (select sum(qty) from stock_moves m where m.item_id = l.item_id and m.branch_id = l.branch_id)"))[0].n, 0);
+  // الصنف الموقوف ما ينقص
+  await as(U.owner, "update stock_items set active = false where id = $1", [cup]);
+  await sell(U.owner, { items: [{ service_id: drink, qty: 1, size: "وسط" }], total: 1500 });
+  assert.deepEqual([await level(cup), await level()], [10, 2800]);
+  await grant(all);
+  X.milk = milk;
+  X.drink = drink;
+});
+
+test("الصور: المالك فقط يغيّرها، والقديمة تنحذف", async () => {
+  const set = (u, kind, id, image) => as(u, "select set_photo($1, $2, $3)", [kind, id, image]);
+  const jpg = "data:image/jpeg;base64,/9j/AAAA";
+  const photo = async (table, id) => (await admin(`select photo_id from ${table} where id = $1`, [id]))[0].photo_id;
+  const get = async (id) => (await as(null, "select get_photo($1) p", [id], "anon"))[0].p;
+  for (const u of [U.cashier1, U.otherOwner]) await assert.rejects(set(u, "service", X.drink, jpg), /not_allowed/);
+  await assert.rejects(set(U.owner, "org", X.drink, jpg), /not_allowed/);
+  await assert.rejects(set(U.owner, "service", X.drink, "data:image/svg+xml;base64,AAAA"), /check constraint/);
+  await set(U.owner, "service", X.drink, jpg);
+  await set(U.owner, "item", X.milk, jpg);
+  const first = await photo("services", X.drink);
+  assert.equal(await get(first), jpg);
+  await set(U.owner, "service", X.drink, "data:image/png;base64,iVBORw0KGgo=");
+  assert.equal(await get(first), null);
+  await set(U.owner, "service", X.drink, null);
+  assert.equal(await photo("services", X.drink), null);
+  assert.equal((await admin("select count(*)::int n from photos"))[0].n, 1);
+  await assert.rejects(as(U.owner, "select * from photos"), denied);
+  await assert.rejects(as(U.owner, "update services set photo_id = null"), denied);
+});
+
+test("المنيو: مقفل حتى يتفعّل، وبأسعار الفرع، وبدون بيانات داخلية", async () => {
+  await db.exec(read("../../supabase/migrations/20261231100000_menu.sql"));
+  const link = async (b) => (await admin("select menu_id from branches where id = $1", [b]))[0].menu_id;
+  const open = async (id) => (await as(null, "select public_menu($1) m", [id], "anon"))[0].m;
+  const [one, two] = [await link(X.b1), await link(X.b2)];
+  assert.equal(await open(one), null);
+  assert.equal((await as(U.cashier1, "update organizations set menu_on = true")).affected, 0);
+  await as(U.owner, "update organizations set menu_on = true");
+  await as(U.owner, "update services set description = 'إسبريسو وحليب' where id = $1", [X.drink]);
+  await as(U.owner, "insert into branch_service_prices (org_id, service_id, branch_id, price) values ($1, $2, $3, 1700)", [X.org, X.drink, X.b2]);
+  const price = async (id) => (await open(id)).items.find((i) => i.id === X.drink).price;
+  assert.deepEqual([await price(one), await price(two)], [1500, 1700]);
+  const menu = await open(one);
+  assert.equal(menu.items.length, (await admin("select count(*)::int n from services where org_id = $1 and active", [X.org]))[0].n);
+  for (const hidden of ["org_id", "qty", "next_receipt", X.org, X.b1]) assert.ok(!JSON.stringify(menu).includes(hidden), hidden);
+  await as(U.owner, "update services set active = false where id = $1", [X.drink]);
+  assert.ok(!(await open(one)).items.some((i) => i.id === X.drink));
+  await as(U.owner, "update branches set active = false where id = $1", [X.b2]);
+  assert.equal(await open(two), null);
+  await as(U.owner, "update branches set active = true where id = $1", [X.b2]);
+  assert.equal(await open(await link(X.b3)), null); // منشأة ثانية ما فعّلته
+  assert.equal(await open(randomUUID()), null);
 });
