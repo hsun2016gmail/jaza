@@ -16,7 +16,7 @@ test("الولاء: تفعيل، ثم أختام، ثم مكافأة تغطي ا
   await login(page, email);
   await expect(page.getByText("ناصر، المالك")).toBeVisible();
   await page.goto("/manage/loyalty");
-  await page.getByLabel("تفعيل نظام الولاء").check();
+  await page.getByRole("radio", { name: /أختام/ }).check();
   await page.getByLabel("كم عملية للمكافأة؟").fill("٢");
   await page.getByRole("button", { name: "حفظ" }).click();
   await expect(page.getByText("اكتب قيمة المكافأة")).toBeVisible();

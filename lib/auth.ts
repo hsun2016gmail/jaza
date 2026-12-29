@@ -28,6 +28,12 @@ type Person = {
     loyalty_every?: number;
     loyalty_value?: number;
     loyalty_reward?: string;
+    /** هللات النقطة. صفر = مو نظام نقاط، وناقصة لين يتشغّل ملف النقاط */
+    loyalty_points_per?: number;
+    loyalty_months?: number;
+    /** ألوان بطاقة العميل. فاضي = لون جازة */
+    card_color?: string;
+    card_accent?: string;
     /** ناقصة لين يتشغّل ملف المنيو */
     menu_on?: boolean;
     /** ناقصة لين يتشغّل ملف التحضير */

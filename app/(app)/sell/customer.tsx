@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
-import { hasReward, type Card } from "@/lib/loyalty";
+import { hasReward, nextReward, pointsText, type Card, type Reward } from "@/lib/loyalty";
 import { formatPrice } from "@/lib/money";
 import { whatsappNumber } from "@/lib/whatsapp";
 import { Stamps } from "../stamps";
 import { findCustomer } from "./actions";
 
-export type Customer = { phone: string; name: string; redeem: boolean; card: Card | null };
-export const NOBODY: Customer = { phone: "", name: "", redeem: false, card: null };
+export type Customer = { phone: string; name: string; redeem: boolean; /** المختارة من نظام النقاط */ reward: Reward | null; card: Card | null };
+export const NOBODY: Customer = { phone: "", name: "", redeem: false, reward: null, card: null };
 const input = "min-h-12 w-full min-w-0 rounded-xl border border-line bg-white px-3 text-base";
 
 /** جوال العميل ورصيده. البحث يبدأ لحاله أول ما يكتمل الرقم. */
@@ -46,7 +46,7 @@ export function CustomerBox({ value, onChange }: { value: Customer; onChange: (c
       />
       <p role="status" className="mt-1 text-sm text-muted empty:hidden">
         {status === "loading" && "نبحث عن بطاقته…"}
-        {status === "failed" && "ما قدرنا نقرأ رصيده الآن. تقدر تكمل البيع وينحسب له الختم."}
+        {status === "failed" && "ما قدرنا نقرأ رصيده الآن. تقدر تكمل البيع وينحسب له رصيده."}
       </p>
       {status === "new" && (
         <div className="mt-2">
@@ -66,7 +66,8 @@ export function CustomerBox({ value, onChange }: { value: Customer; onChange: (c
         <div className="mt-2 rounded-xl border border-line bg-white p-3">
           <p className="mb-2 font-medium break-words">{card.name || "عميل مسجّل"}</p>
           {card.every > 0 && <Stamps stamps={card.stamps} every={card.every} />}
-          {hasReward(card) && (
+          {card.points !== undefined && <Points card={card} chosen={value.reward} onChoose={(reward) => onChange({ ...value, reward })} />}
+          {card.points === undefined && hasReward(card) && (
             <button
               type="button"
               aria-pressed={value.redeem}
@@ -79,5 +80,40 @@ export function CustomerBox({ value, onChange }: { value: Customer; onChange: (c
         </div>
       )}
     </section>
+  );
+}
+
+/** رصيد النقاط، والمكافآت اللي يكفيها. */
+function Points({ card, chosen, onChoose }: { card: Card; chosen: Reward | null; onChoose: (r: Reward | null) => void }) {
+  const points = card.points!;
+  const next = nextReward(card);
+  return (
+    <>
+      <p className="text-2xl font-bold">{pointsText(points)}</p>
+      {next && (
+        <p className="text-sm text-muted">
+          باقي {pointsText(next.points - points)} على {next.name}
+        </p>
+      )}
+      <div role="group" aria-label="المكافآت" className="mt-3 grid gap-2 empty:hidden">
+        {card.rewards!
+          .filter((r) => r.points <= points)
+          .map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              aria-pressed={chosen?.id === r.id}
+              onClick={() => onChoose(chosen?.id === r.id ? null : r)}
+              className="min-h-12 rounded-xl border-2 border-green-800 px-3 py-1 font-bold break-words text-green-800 aria-pressed:bg-green-800 aria-pressed:text-white"
+            >
+              {chosen?.id === r.id && "✓ "}
+              {r.name}
+              <span className="block text-sm font-normal">
+                {pointsText(r.points)}، خصم حتى {formatPrice(r.value)}
+              </span>
+            </button>
+          ))}
+      </div>
+    </>
   );
 }

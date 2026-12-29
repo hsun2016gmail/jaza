@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { forgetCustomer } from "../actions";
+import { forgetCustomer } from "./actions";
 
 /** حذف بيانات العميل بخطوتين. */
 export function Forget({ id, name }: { id: string; name: string }) {
@@ -21,7 +21,7 @@ export function Forget({ id, name }: { id: string; name: string }) {
     );
   return (
     <div className="mt-2 rounded-xl border border-red-700 p-3">
-      <p>ينمسح اسمه وجواله وأختامه نهائياً، وتبقى مبيعاتك مثل ما هي.</p>
+      <p>ينمسح اسمه وجواله ورصيده نهائياً، وتبقى مبيعاتك مثل ما هي.</p>
       <p role="alert" className="font-medium text-red-700 empty:hidden">
         {error}
       </p>

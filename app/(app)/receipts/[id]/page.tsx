@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { wordsOf } from "@/lib/activity";
 import { requireMe } from "@/lib/auth";
 import { businessDay } from "@/lib/day";
-import { cardText, type Card } from "@/lib/loyalty";
+import { cardText, isOn, pointsText, type Card } from "@/lib/loyalty";
 import { can } from "@/lib/permissions";
 import { formatPrice } from "@/lib/money";
 import { origin } from "@/lib/origin";
@@ -39,7 +39,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const words = wordsOf(me.org);
   const reward = sale.reward ?? 0;
   const discount = (sale.discount ?? 0) - reward;
-  const loyalty = customer && customer.every > 0 && !sale.voided_at ? cardText(customer) : null;
+  const loyalty = customer && isOn(customer) && !sale.voided_at ? `${sale.points ? `كسبت ${pointsText(sale.points)}. ` : ""}${cardText(customer)}` : null;
 
   // النسخة الرقمية تشتغل بعد ملف بيانات المحل
   const link = me.org.logo_id === undefined ? null : `${site}/r/${sale.id}`;

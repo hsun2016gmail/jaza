@@ -1125,3 +1125,113 @@ test("التسويق بالعمولة: العمولة من الدفعات الف
   for (const u of [billing, U.otherOwner]) await assert.rejects(as(u, "select hq_marketing()"), /not_allowed/);
   await assert.rejects(as(null, "select hq_marketing()", [], "anon"), denied);
 });
+
+test("الولاء بالنقاط: كسب واستبدال وانتهاء وإلغاء وتعديل بسبب، بدون تداخل المنشآت", async () => {
+  const file = read("../../supabase/migrations/20270103000000_points.sql");
+  await db.exec(file);
+  await db.exec(file);
+  await admin("update profiles set active = true, permissions = '{sell,void,discount,report,expenses}' where user_id in ($1, $2)", [U.cashier1, U.cashier2]); // غيّرتها اختبارات سابقة
+  const phone = "966501119999";
+  const set = (sql) => as(U.owner, `update organizations set ${sql} where id = $1`, [X.org]);
+  const buy = (o = {}) =>
+    as(o.user ?? U.cashier1, "select * from create_sale($1, $2, 'cash', $3, $4, $5, $6, $7)", [
+      o.branch ?? X.b1, o.barber ?? X.barber1, JSON.stringify([{ service_id: X.cut, qty: o.qty ?? 1 }]), o.total ?? 4000, o.key ?? randomUUID(), 0,
+      JSON.stringify({ phone, ...o.customer }),
+    ]).then((r) => r[0]);
+  const card = async (u = U.cashier1) => (await as(u, "select customer_card($1) c", [phone]))[0].c;
+  const points = async () => (await card()).points;
+
+  await set("loyalty_every = 2, loyalty_value = 3000, loyalty_points_per = 0");
+  await buy();
+  assert.equal((await card()).points, undefined); // نظام الأختام ما يتغيّر شكله
+  await assert.rejects(set("loyalty_points_per = 1000"), /check constraint/); // نظام واحد فقط
+  await assert.rejects(set("loyalty_every = 0, loyalty_points_per = 50"), /check constraint/);
+  await set("loyalty_every = 0, loyalty_points_per = 1000, loyalty_months = 6");
+  assert.equal(await points(), 0);
+
+  // المكافآت للمالك فقط، وكل منشأة لحالها
+  const reward = (u, org, name, p, v) => as(u, "insert into loyalty_rewards (org_id, name, points, value) values ($1, $2, $3, $4) returning id", [org, name, p, v]).then((r) => r[0].id);
+  const small = await reward(U.owner, X.org, "ذقن مجاني", 5, 2000);
+  const big = await reward(U.owner, X.org, "قص مجاني", 8, 9000);
+  const theirs = await reward(U.otherOwner, X.org2, "غيرهم", 1, 2000);
+  await assert.rejects(reward(U.cashier1, X.org, "x", 1, 100), /row-level security/);
+  await assert.rejects(reward(U.otherOwner, X.org, "x", 1, 100), /row-level security/);
+  await assert.rejects(reward(U.owner, X.org, "x", 0, 100), /check constraint/);
+  assert.equal((await as(U.otherOwner, "select * from loyalty_rewards")).length, 1);
+  await assert.rejects(as(null, "select * from loyalty_rewards", [], "anon"), denied);
+
+  const key = randomUUID();
+  const first = await buy({ key });
+  await buy({ key }); // إعادة الإرسال ما تكرر النقاط
+  assert.deepEqual([first.points, await points()], [4, 4]);
+  const second = await buy({ user: U.cashier2, branch: X.b2, barber: X.barber2, total: 5000 });
+  const c = await card();
+  assert.deepEqual([c.points, c.per, c.expiring, c.rewards.map((r) => r.name)], [9, 1000, 9, ["ذقن مجاني", "قص مجاني"]]);
+  const shown = (await as(null, "select public_card($1) c", [c.token], "anon"))[0].c;
+  assert.deepEqual([shown.points, shown.phone, shown.rewards.length, shown.color], [9, undefined, 2, ""]);
+  await set("card_color = '#2c4a49'");
+  assert.equal((await as(null, "select public_card($1) c", [c.token], "anon"))[0].c.color, "#2c4a49");
+  await assert.rejects(set("card_color = 'red;}'"), /check constraint/);
+  assert.equal((await as(U.cashier1, "update organizations set card_color = '#000000' where id = $1", [X.org])).affected, 0);
+
+  for (const customer of [{ reward: theirs }, { reward: randomUUID() }, { reward: "x" }, { redeem: true }]) await assert.rejects(buy({ total: 2000, customer }), /reward_unavailable/);
+  await assert.rejects(buy({ customer: { reward: 5 } }), /invalid_customer/);
+  await assert.rejects(buy({ customer: { reward: small } }), /price_changed/);
+  const used = await buy({ total: 2000, customer: { reward: small } });
+  assert.deepEqual([used.reward, used.points_used, used.points, used.reward_name, used.stamps_used], [2000, 5, 2, "ذقن مجاني", 0]);
+  assert.equal(await points(), 6);
+  await assert.rejects(buy({ total: 0, customer: { reward: big } }), /reward_unavailable/);
+
+  // إلغاء الكسب بعد ما انصرف: يبقى الناقص عليه، وإلغاء الاستبدال يرجّع نقاطه
+  await cancel(U.owner, second.id); // كسب 4+2، صرف 5 → 1 باقي عليه ينخصم من كسب 2
+  assert.equal(await points(), 1);
+  await cancel(U.owner, used.id);
+  assert.equal(await points(), 4);
+
+  // الانتهاء: الأقرب انتهاءً ينصرف أول، والمنتهي ما ينصرف
+  const today = (await admin("select private.business_day($1, now())::text d", [X.org]))[0].d;
+  await admin("alter table sales disable trigger user"); // العملية ما تتعدل، فنوقف الحماية عشان نمشّي الوقت
+  const age = (id, days) => admin("update sales set points_expire = $2::date + $3::int, created_at = created_at - interval '1 hour' where id = $1", [id, today, days]);
+  await buy(); // 8
+  await age(first.id, 0);
+  assert.deepEqual([(await card()).points, (await card()).expiring, (await card()).expires], [8, 4, today]); // آخر يوم محسوب له
+  await buy({ total: 2000, customer: { reward: small } }); // يصرف 4 القريبة و1 من البعيدة، ويكسب 2
+  assert.equal(await points(), 5);
+  await age(first.id, -1);
+  await admin("update sales set business_day = business_day - 10, created_at = created_at - interval '1 day' where id = $1", [first.id]);
+  await admin("alter table sales enable trigger user");
+  assert.equal(await points(), 1); // صارت منتهية قبل الاستبدال، فانصرفت 4 البعيدة وبقي 1 انخصم من كسب 2
+
+  // تعديل المالك
+  const id = (await admin("select id from customers where phone = $1", [phone]))[0].id;
+  const adjust = (u, n, reason = "تعويض", k = randomUUID()) => as(u, "select adjust_points($1, $2, $3, $4)", [id, n, reason, k]);
+  await assert.rejects(adjust(U.cashier1, 5), /not_allowed/);
+  await assert.rejects(adjust(U.otherOwner, 5), /customer_not_found/);
+  await assert.rejects(adjust(U.owner, -2), /points_short/);
+  for (const [n, reason] of [[0, "سبب"], [5, " "], [100001, "سبب"]]) await assert.rejects(adjust(U.owner, n, reason), /check constraint/);
+  const k = randomUUID();
+  await adjust(U.owner, 10, "تعويض عن تأخير", k);
+  await adjust(U.owner, 10, "تعويض عن تأخير", k);
+  await adjust(U.owner, -3);
+  assert.equal(await points(), 8);
+  for (const u of [U.owner, U.cashier1]) await assert.rejects(as(u, "select * from point_changes"), denied);
+
+  const history = (u) => as(u, "select customer_history($1) h", [id]).then((r) => r[0].h);
+  const h = await history(U.owner);
+  assert.equal(h.expired, 4);
+  assert.deepEqual([h.history[0].used, h.history[1].reason, h.history.filter((x) => x.voided).length, h.history.some((x) => x.reward === "ذقن مجاني" && x.who)], [3, "تعويض عن تأخير", 2, true]);
+  assert.equal(await history(U.otherOwner), null);
+  await assert.rejects(history(U.cashier1), /not_allowed/);
+  assert.equal((await as(U.owner, "select * from list_customers($1)", ["50111999"]))[0].stamps, 8);
+
+  await as(U.owner, "update loyalty_rewards set active = false where id = $1", [small]);
+  await assert.rejects(buy({ total: 2000, customer: { reward: small } }), /reward_unavailable/);
+  assert.equal((await buy({ total: 0, customer: { reward: big } })).total, 0); // المكافأة تغطي المبلغ كله
+  assert.equal(await points(), 0);
+
+  // الرجوع للأختام: ختمه القديم محفوظ
+  await set("loyalty_points_per = 0, loyalty_every = 2, loyalty_value = 3000");
+  assert.equal((await card()).stamps, 1);
+  await set("loyalty_every = 0");
+  await assert.rejects(buy(), /loyalty_off/);
+});

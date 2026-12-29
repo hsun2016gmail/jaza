@@ -41,6 +41,7 @@ test("من صفحة التعريف إلى أول فرع بدون تدخل أحد
   // الأمثلة من نشاطه، مو أمثلة كوفي
   for (const [path, example] of [["/manage/services/new", "سباكة، كهرباء"], ["/stock/new", "أفياش، لمبات"], ["/stock", "أفياش، لمبات"], ["/manage/loyalty", "زيارة مجانية"], ["/expenses/new", "أدوات وقطع"]]) {
     await page.goto(path);
+    if (path === "/manage/loyalty") await page.getByRole("radio", { name: /أختام/ }).check();
     await expect(page.getByRole("main")).toContainText(example);
     await expect(page.getByRole("main")).not.toContainText(/قهوة|حليب|بن،|شفرات/);
     expect(await fits(page)).toBe(true);

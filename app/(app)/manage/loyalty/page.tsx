@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { wordsOf } from "@/lib/activity";
+import { CARD_ACCENT, CARD_COLOR } from "@/lib/card-colors";
 import { requireOwner } from "@/lib/auth";
+import { pointsText } from "@/lib/loyalty";
 import { formatPrice, latinDigits } from "@/lib/money";
 import { origin } from "@/lib/origin";
 import { createClient } from "@/lib/supabase";
 import { whatsappLink } from "@/lib/whatsapp";
 import { NotReady } from "../../accounts/_ui/parts";
 import { Stamps } from "../../stamps";
-import { saveLoyalty } from "../actions";
-import { Field } from "../_ui/fields";
 import { ActionForm } from "../_ui/form";
+import { saveLoyalty } from "./actions";
+import { LoyaltyFields } from "./fields";
 import { Forget } from "./forget";
+import { readRewards } from "./rewards/data";
 
 export const metadata: Metadata = { title: "العملاء والولاء" };
 
@@ -19,6 +23,7 @@ type Row = {
   token: string;
   phone: string;
   name: string;
+  /** أو رصيد النقاط */
   stamps: number;
   visits: number;
   spent: number;
@@ -38,6 +43,8 @@ export default async function LoyaltyPage({ searchParams }: PageProps<"/manage/l
   if (error) throw new Error(`تعذر قراءة العملاء: ${error.message}`);
   const customers = data as Row[];
   const total = customers[0]?.matching ?? 0;
+  const points = !!org.loyalty_points_per;
+  const active = points ? (await readRewards())?.filter((r) => r.active).length : 0;
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -51,35 +58,44 @@ export default async function LoyaltyPage({ searchParams }: PageProps<"/manage/l
           </p>
         )}
         <ActionForm title="نظام الولاء" action={saveLoyalty} back="/manage/services">
-          <p className="leading-7 text-muted">
-            الكاشير يكتب جوال العميل وقت البيع، وكل عملية تنحسب له ختماً. لما تكتمل الأختام يظهر زر المكافأة للكاشير.
-          </p>
-          <label className="flex min-h-11 items-center gap-3 font-medium">
-            <input type="checkbox" name="on" defaultChecked={org.loyalty_every > 0} className="size-5 accent-action" />
-            تفعيل نظام الولاء
-          </label>
-          <Field
-            label="كم عملية للمكافأة؟"
-            name="every"
-            inputMode="numeric"
-            defaultValue={org.loyalty_every || 9}
-            hint="9 يعني العملية العاشرة عليها المكافأة."
-          />
-          <Field
-            label="اسم المكافأة (اختياري)"
-            name="reward"
-            maxLength={60}
-            defaultValue={org.loyalty_reward}
-            hint={`يظهر للعميل في بطاقته، مثل: ${wordsOf(org).eg.reward}.`}
-          />
-          <Field
-            label="قيمة المكافأة بالريال"
-            name="value"
-            inputMode="decimal"
-            defaultValue={org.loyalty_value ? org.loyalty_value / 100 : ""}
-            hint="ينخصم من الفاتورة حتى هذا المبلغ. لو تبغاها مجانية اكتب سعر أغلى شي تعطيه."
+          <p className="leading-7 text-muted">الكاشير يكتب جوال العميل وقت البيع أو يصوّر رمز بطاقته، والرصيد ينحسب لحاله.</p>
+          <LoyaltyFields
+            kind={org.loyalty_points_per ? "points" : org.loyalty_every ? "stamps" : "off"}
+            every={org.loyalty_every}
+            reward={org.loyalty_reward}
+            value={org.loyalty_value}
+            example={wordsOf(org).eg.reward}
+            per={org.loyalty_points_per}
+            months={org.loyalty_months}
           />
         </ActionForm>
+        {org.card_color !== undefined && (
+          <Link
+            href="/manage/loyalty/card"
+            className="mx-auto mt-4 flex min-h-16 max-w-md items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4"
+          >
+            <span>
+              <span className="block font-bold">تصميم البطاقة</span>
+              <span className="block text-sm text-muted">ألوان محلك وشعارك، مع معاينة.</span>
+            </span>
+            <span aria-hidden className="flex shrink-0">
+              <span className="size-8 rounded-s-full" style={{ background: org.card_color || CARD_COLOR }} />
+              <span className="size-8 rounded-e-full" style={{ background: org.card_accent || CARD_ACCENT }} />
+            </span>
+          </Link>
+        )}
+        {points && (
+          <Link
+            href="/manage/loyalty/rewards"
+            className={`mx-auto mt-4 flex min-h-16 max-w-md items-center justify-between gap-3 rounded-2xl border bg-white p-4 ${active ? "border-line" : "border-red-700"}`}
+          >
+            <span>
+              <span className="block font-bold">المكافآت</span>
+              <span className="block text-sm text-muted">{active ? "اللي يستبدلها العميل بنقاطه." : "أضف مكافأة عشان يقدر العميل يستخدم نقاطه."}</span>
+            </span>
+            <span className="shrink-0 font-bold text-action">{active || "أضف"}</span>
+          </Link>
+        )}
       </div>
 
       <section aria-labelledby="customers">
@@ -123,6 +139,11 @@ export default async function LoyaltyPage({ searchParams }: PageProps<"/manage/l
                   >
                     بطاقته
                   </a>
+                  {org.loyalty_points_per !== undefined && (
+                    <Link href={`/manage/loyalty/${c.id}`} prefetch={false} className="ms-3 inline-grid min-h-11 place-items-center font-medium text-action">
+                      سجله
+                    </Link>
+                  )}
                 </div>
                 <p className="shrink-0 text-end font-bold">
                   {formatPrice(c.spent)}
@@ -134,6 +155,7 @@ export default async function LoyaltyPage({ searchParams }: PageProps<"/manage/l
                   )}
                 </p>
               </div>
+              {points && <p className="mt-1 text-lg font-bold">{pointsText(c.stamps)}</p>}
               {org.loyalty_every! > 0 && <Stamps stamps={c.stamps} every={org.loyalty_every!} />}
               <Forget id={c.id} name={c.name || `+${c.phone}`} />
             </li>

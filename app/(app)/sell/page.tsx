@@ -96,7 +96,7 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
           services={priced}
           barbers={team}
           words={words}
-          loyalty={!!me.org.loyalty_every}
+          loyalty={!!(me.org.loyalty_every || me.org.loyalty_points_per)}
           optional={!!me.org.sell_without_worker}
           maxDiscount={me.org.cashier_max_discount === undefined || !can(me, "discount") ? 0 : me.role === "owner" ? 100 : me.org.cashier_max_discount}
         />

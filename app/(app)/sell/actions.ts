@@ -29,7 +29,7 @@ export type SaleInput = {
   total: number;
   discount: number;
   requestId: string;
-  customer?: { phone: string; name: string; redeem: boolean };
+  customer?: { phone: string; name: string; redeem: boolean; reward?: string };
 };
 /** stale: بيانات الشاشة قديمة وتحتاج تحديث */
 export type SaleResult = { id: string } | { error: string; stale: boolean };

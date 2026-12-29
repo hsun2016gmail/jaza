@@ -65,7 +65,8 @@ export function SaleForm({
   const discount = discountOpen ? discountOf(discountText, unit, subtotal) : 0;
   const problem = discountProblem(discount, subtotal, maxDiscount);
   const afterDiscount = problem ? subtotal : subtotal - discount!;
-  const reward = customer.redeem && customer.card ? Math.min(afterDiscount, customer.card.value) : 0;
+  const gift = customer.reward ?? (customer.redeem ? customer.card : null);
+  const reward = gift ? Math.min(afterDiscount, gift.value) : 0;
   const total = afterDiscount - reward;
   const free = reward > 0 && total === 0; // المكافأة غطت المبلغ، فما فيه طريقة دفع
   const barber = workers.some((b) => b.id === chosen) ? chosen : "";
@@ -112,7 +113,7 @@ export function SaleForm({
       })),
       total,
       discount: discount!,
-      ...(phone && { customer: { phone, name: customer.name.trim(), redeem: reward > 0 } }),
+      ...(phone && { customer: { phone, name: customer.name.trim(), redeem: customer.redeem && reward > 0, ...(customer.reward && reward > 0 && { reward: customer.reward.id }) } }),
     };
     const content = JSON.stringify(sale);
     if (request.current.content !== content) request.current = { content, id: crypto.randomUUID() };
@@ -123,7 +124,7 @@ export function SaleForm({
         if ("id" in result) return router.push(`/receipts/${result.id}?new=1`);
         setError(result.error);
         if (result.stale) router.refresh();
-        if (result.stale && customer.redeem) setCustomer(NOBODY); // نقرأ الرصيد من جديد
+        if (result.stale && gift) setCustomer(NOBODY); // نقرأ الرصيد من جديد
       } catch {
         setError("انقطع الاتصال. اضغط «إتمام البيع» مرة ثانية بدون تغيير، وما راح تتكرر العملية");
       }
