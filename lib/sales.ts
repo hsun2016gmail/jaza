@@ -13,6 +13,9 @@ export type Sale = {
   /** بعد الخصم */
   total: number;
   discount?: number;
+  /** جزء المكافأة من الخصم */
+  reward?: number;
+  customer_id?: string | null;
   created_at: string;
   business_day: string;
   voided_at: string | null;

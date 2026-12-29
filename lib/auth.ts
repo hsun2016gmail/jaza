@@ -17,6 +17,9 @@ type Person = {
     activity?: string;
     sell_without_worker?: boolean;
     cashier_max_discount?: number;
+    /** عدد الأختام للمكافأة. صفر = الولاء موقوف، وناقصة لين يتشغّل ملف الولاء */
+    loyalty_every?: number;
+    loyalty_value?: number;
   };
 };
 export type Me =

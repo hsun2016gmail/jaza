@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { whatsappLink, whatsappNumber } from "@/lib/whatsapp";
 
-export function SendReceipt({ text }: { text: string }) {
-  const [phone, setPhone] = useState("");
+export function SendReceipt({ text, customer }: { text: string; customer?: string }) {
+  const [phone, setPhone] = useState(customer ? `+${customer}` : "");
   const [error, setError] = useState("");
   const number = phone.trim() ? whatsappNumber(phone) : "";
 
@@ -47,7 +47,7 @@ export function SendReceipt({ text }: { text: string }) {
         {error}
       </p>
       <p id="phone-note" className="mt-2 text-sm text-muted">
-        الرقم يفتح محادثة العميل فقط، وما ينحفظ في النظام.
+        {customer ? "رقم العميل من بطاقة الولاء." : "الرقم يفتح محادثة العميل فقط، وما ينحفظ في النظام."}
       </p>
     </div>
   );

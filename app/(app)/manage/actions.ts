@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createAdminClient, createLogin, deleteLogin, setPassword } from "@/lib/admin";
 import { requireOwner } from "@/lib/auth";
@@ -228,4 +229,34 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
   );
   if (error) return fail(error);
   redirect("/manage/services");
+}
+
+export async function saveLoyalty(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireOwner();
+  const on = form.has("on");
+  const every = Number(latinDigits(text(form, "every")) || NaN);
+  const value = parsePrice(text(form, "value"), 1_000_000);
+  if (on && !(Number.isInteger(every) && every >= 1 && every <= 50)) return fail("اكتب عدد العمليات بين 1 و50");
+  if (on && (value === null || value < 100)) return fail("اكتب قيمة المكافأة، من ريال إلى 10,000 ريال");
+  const db = await createClient();
+  const error = problem(
+    await db
+      .from("organizations")
+      .update(on ? { loyalty_every: every, loyalty_value: value } : { loyalty_every: 0 })
+      .eq("id", me.org.id)
+      .select("id"),
+  );
+  if (error) return fail(error);
+  redirect("/manage/loyalty?saved=1");
+}
+
+export async function forgetCustomer(id: string): Promise<FormState> {
+  await requireOwner();
+  const { error } = await (await createClient()).rpc("forget_customer", { p_id: id });
+  if (error) {
+    console.error("forget_customer failed", error.code, error.message);
+    return fail("ما انحذف. حاول مرة ثانية");
+  }
+  revalidatePath("/manage/loyalty");
+  return fail("");
 }

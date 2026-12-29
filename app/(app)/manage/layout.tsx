@@ -14,6 +14,9 @@ export default async function ManageLayout({ children }: { children: React.React
         <Link href="/manage/settings" className="grid min-h-11 place-items-center px-1">
           إعدادات المنشأة: النشاط والخصم
         </Link>
+        <Link href="/manage/loyalty" className="grid min-h-11 place-items-center px-1">
+          العملاء والولاء
+        </Link>
         <a
           href={whatsappLink(`السلام عليكم، أحتاج مساعدة في كاشير جازة. المنشأة: ${me.org.name}`, SUPPORT_WHATSAPP)}
           target="_blank"

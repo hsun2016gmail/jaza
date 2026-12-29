@@ -43,6 +43,7 @@ export default async function HomePage() {
   const next = steps.find((s) => !s.done);
 
   const unused = [
+    me.org.loyalty_every === 0 && { name: "نظام الولاء", text: "ختم مع كل عملية، ومكافأة ترجّع العميل لك", href: "/manage/loyalty" },
     me.org.cashier_max_discount === 0 && {
       name: "خصم الكاشير",
       text: "حدد أقصى نسبة يخصمها الكاشير بنفسه",

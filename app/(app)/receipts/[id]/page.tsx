@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { wordsOf } from "@/lib/activity";
 import { requireMe } from "@/lib/auth";
 import { businessDay } from "@/lib/day";
+import { cardText, type Card } from "@/lib/loyalty";
 import { formatPrice } from "@/lib/money";
 import { PAYMENTS, formatTime, type Sale } from "@/lib/sales";
 import { createClient } from "@/lib/supabase";
@@ -20,9 +21,10 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = await createClient();
-  const [me, { data, error }] = await Promise.all([
+  const [me, { data, error }, customer] = await Promise.all([
     requireMe(),
     db.from("sales").select("*, items:sale_items(*), branch:branches(*)").eq("id", id).maybeSingle(),
+    db.rpc("sale_customer", { p_sale_id: id }).then((r) => (r.error ? null : (r.data as Card | null))), // ما فيه ولاء قبل ملفه
   ]);
   if (error) throw new Error(`تعذر قراءة الإيصال: ${error.message}`);
   if (!data) notFound(); // غير موجود، أو من فرع ما يحق للمستخدم يشوفه
@@ -33,7 +35,9 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
     .toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0))
     .map((i) => ({ label: `${i.service_name}${i.options ? ` (${i.options})` : ""} × ${i.qty}`, value: formatPrice(i.price * i.qty) }));
   const words = wordsOf(me.org);
-  const discount = sale.discount ?? 0;
+  const reward = sale.reward ?? 0;
+  const discount = (sale.discount ?? 0) - reward;
+  const loyalty = customer && customer.every > 0 && !sale.voided_at ? cardText(customer) : null;
 
   const sameDay = sale.business_day === businessDay(new Date(), me.org.timezone, me.org.day_start_hour);
   const canVoid = !sale.voided_at && (me.role === "owner" || sameDay);
@@ -48,9 +52,11 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
     ...items.map((i) => `${i.label}: ${i.value}`),
     "",
     ...(discount ? [`الخصم: ${formatPrice(discount)}`] : []),
+    ...(reward ? [`مكافأة الولاء: ${formatPrice(reward)}`] : []),
     `الإجمالي: ${formatPrice(sale.total)}`,
     `الدفع: ${PAYMENTS[sale.payment]}`,
     ...(sale.barber_name ? [`${words.the}: ${sale.barber_name}`] : []),
+    ...(loyalty ? ["", loyalty] : []),
   ].join("\n");
 
   return (
@@ -81,10 +87,11 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           ))}
         </dl>
         <dl className="py-2">
-          {discount > 0 && (
+          {discount + reward > 0 && (
             <>
-              <Line label="قبل الخصم" value={formatPrice(sale.total + discount)} />
-              <Line label="الخصم" value={formatPrice(discount)} />
+              <Line label="قبل الخصم" value={formatPrice(sale.total + discount + reward)} />
+              {discount > 0 && <Line label="الخصم" value={formatPrice(discount)} />}
+              {reward > 0 && <Line label="مكافأة الولاء" value={formatPrice(reward)} />}
             </>
           )}
           <div className="text-xl font-bold">
@@ -94,6 +101,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           {sale.barber_name && <Line label={words.the} value={sale.barber_name} />}
           <Line label="الكاشير" value={sale.cashier_name} />
         </dl>
+        {loyalty && <p className="mt-2 rounded-xl border border-line p-3 text-center font-medium">{loyalty}</p>}
         <p className="mt-2 text-center text-sm text-muted">هذا إيصال وليس فاتورة ضريبية</p>
       </article>
       <div className="mt-4 grid gap-2 print:hidden">
@@ -112,7 +120,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           {sale.voided_at && <CameraTime label="الإلغاء" at={sale.voided_at} zone={me.org.timezone} camera={sale.branch} />}
         </section>
       )}
-      <SendReceipt text={text} />
+      <SendReceipt text={text} customer={customer?.phone} />
       {canVoid && <VoidForm id={sale.id} />}
       {!canVoid && !sale.voided_at && (
         <p className="mt-4 text-center text-sm text-muted print:hidden">

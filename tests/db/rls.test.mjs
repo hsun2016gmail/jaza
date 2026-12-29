@@ -568,7 +568,7 @@ test("الخصم والبيع بدون موظف: حدود الكاشير وال�
 
   const before = (await admin("select count(*)::int n from sales"))[0].n;
   await db.exec(read("../../supabase/migrations/20261229000000_services.sql"));
-  await db.exec(read("../../supabase/migrations/20261229100000_options.sql")); // نفس الترتيب، لأنه يحدّث create_sale بعده
+  await db.exec(read("../../supabase/migrations/20261229100000_options.sql")); await db.exec(read("../../supabase/migrations/20261229200000_loyalty.sql")); // نفس الترتيب، لأنه يحدّث create_sale بعده
   assert.equal((await admin("select count(*)::int n from sales"))[0].n, before);
   assert.equal((await as(U.owner, "select cashier_max_discount m from organizations"))[0].m, 10);
   await sale(U.cashier1, { discount: 400 });
@@ -612,7 +612,7 @@ test("الأنواع والإضافات ورقم الطلب: السعر من ق�
   assert.equal((await sell(U.cashier1)).order_no, s.order_no + 2); // رقم الملغاة ما يتكرر
 
   const before = await admin("select * from sale_items order by sale_id, service_id, options");
-  await db.exec(read("../../supabase/migrations/20261229100000_options.sql"));
+  await db.exec(read("../../supabase/migrations/20261229100000_options.sql")); await db.exec(read("../../supabase/migrations/20261229200000_loyalty.sql"));
   assert.deepEqual(await admin("select * from sale_items order by sale_id, service_id, options"), before);
 });
 
@@ -634,4 +634,71 @@ test("ملف الإضافات يشتغل فوق عمليات قديمة فيها
   const { rows } = await old.query("select count(*)::int n, min(options) o, (select count(order_no)::int from sales) numbered from sale_items");
   assert.deepEqual(rows, [{ n: 4, o: "", numbered: 0 }]);
   await old.close();
+});
+
+test("الولاء: الأختام من العمليات، والمكافأة مرة وحدة، والإلغاء يرجّعها، والجوالات محمية", async () => {
+  const set = (u, sql) => as(u, `update organizations set ${sql} where id = $1`, [X.org]);
+  const phone = "966501112223";
+  const buy = (o = {}) =>
+    as(o.user ?? U.cashier1, "select * from create_sale($1, $2, 'cash', $3, $4, $5, $6, $7)", [
+      o.branch ?? X.b1, o.barber ?? X.barber1, JSON.stringify([{ service_id: o.service ?? X.cut, qty: 1 }]), o.total ?? 4000, o.key ?? randomUUID(), o.discount ?? 0,
+      o.customer === null ? null : JSON.stringify({ phone, ...o.customer }),
+    ]).then((r) => r[0]);
+  const card = async (u = U.cashier1, p = phone) => (await as(u, "select customer_card($1) c", [p]))[0].c;
+
+  await as(U.owner, "update profiles set active = true where user_id = $1", [U.cashier2]); // أوقفه اختبار سابق
+  await assert.rejects(buy(), /loyalty_off/);
+  await assert.rejects(set(U.owner, "loyalty_every = 2, loyalty_value = 0"), /check constraint/);
+  assert.equal((await set(U.cashier1, "loyalty_every = 1")).affected, 0);
+  await set(U.owner, "loyalty_every = 2, loyalty_value = 3000");
+  for (const customer of [{ phone: "0501112223" }, { phone: null }, { redeem: "x" }, { name: "x".repeat(101) }])
+    await assert.rejects(buy({ customer }), /invalid_customer/, JSON.stringify(customer));
+
+  assert.equal(await card(), null);
+  await assert.rejects(buy({ customer: { redeem: true }, total: 1000 }), /reward_unavailable/);
+  const first = await buy({ customer: { name: "فهد" } });
+  await buy({ user: U.cashier2, branch: X.b2, barber: X.barber2, total: 5000 }); // الفرع الثاني يكمل نفس البطاقة، والاسم يبقى
+  assert.deepEqual(await card(), { phone, name: "فهد", stamps: 2, every: 2, value: 3000 });
+
+  await cancel(U.cashier1, first.id);
+  assert.equal((await card()).stamps, 1);
+  await assert.rejects(buy({ customer: { redeem: true }, total: 1000 }), /reward_unavailable/);
+  await buy();
+  await assert.rejects(buy({ customer: { redeem: true } }), /price_changed/);
+  const key = randomUUID();
+  const used = await buy({ customer: { redeem: true }, total: 1000, key });
+  assert.deepEqual([used.total, used.discount, used.reward, used.stamps_used], [1000, 3000, 3000, 2]);
+  assert.equal((await buy({ customer: { redeem: true }, total: 1000, key })).id, used.id); // إعادة المحاولة
+  assert.equal((await card()).stamps, 0);
+  await assert.rejects(buy({ customer: { redeem: true }, total: 1000 }), /reward_unavailable/);
+  await cancel(U.owner, used.id);
+  assert.equal((await card()).stamps, 2);
+  // المكافأة تغطي المبلغ كله، مع خصم يدوي من المالك
+  const free = await buy({ user: U.owner, service: X.beard, discount: 500, total: 0, customer: { redeem: true } });
+  assert.deepEqual([free.total, free.discount, free.reward], [0, 2500, 2000]);
+  await assert.rejects(admin("insert into sales (org_id, branch_id, branch_name, receipt_no, cashier_id, cashier_name, payment, total, business_day, request_id) values ($1, $2, 'x', 99999, $3, 'x', 'cash', 0, '2026-01-01', $4)", [X.org, X.b1, U.owner, randomUUID()]), /check constraint/);
+
+  // الصلاحيات
+  for (const u of [U.owner, U.cashier1]) await assert.rejects(as(u, "select * from customers"), denied);
+  for (const fn of ["customer_card('1')", `sale_customer('${free.id}')`, "list_customers()", `forget_customer('${free.id}')`])
+    await assert.rejects(as(null, `select ${fn}`, [], "anon"), denied, fn);
+  for (const u of [U.stranger, U.stopped]) await assert.rejects(card(u), /not_allowed/);
+  assert.equal(await card(U.otherOwner), null);
+  const of = async (u) => (await as(u, "select sale_customer($1) c", [free.id]))[0].c;
+  assert.equal((await of(U.cashier1)).phone, phone);
+  for (const u of [U.cashier2, U.otherOwner]) assert.equal(await of(u), null);
+  await assert.rejects(as(U.cashier1, "select * from list_customers()"), /not_allowed/);
+  assert.equal((await as(U.otherOwner, "select * from list_customers()")).length, 0);
+  const [row] = await as(U.owner, "select * from list_customers('50111')");
+  assert.deepEqual([row.name, row.stamps, row.visits, Number(row.spent)], ["فهد", 0, 3, 9000]);
+  assert.equal((await as(U.owner, "select * from list_customers('سالم')")).length, 0);
+
+  await db.exec(read("../../supabase/migrations/20261229200000_loyalty.sql"));
+  await assert.rejects(as(U.otherOwner, "select forget_customer($1)", [row.id]), /customer_not_found/);
+  await assert.rejects(as(U.cashier1, "select forget_customer($1)", [row.id]), /not_allowed/);
+  await as(U.owner, "select forget_customer($1)", [row.id]);
+  assert.equal((await as(U.owner, "select * from list_customers()")).length, 0);
+  assert.equal(await of(U.owner), null);
+  assert.equal((await admin("select count(*)::int n from customers where phone = $1 or name = 'فهد'", [phone]))[0].n, 0);
+  await set(U.owner, "loyalty_every = 0");
 });

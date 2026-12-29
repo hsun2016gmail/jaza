@@ -61,6 +61,7 @@ select private.setup_organization(
 8. شغّل `supabase/migrations/20261228400000_review.sql` لتفعيل علامة «راجعتها» واسم كاميرا كل فرع في قائمة المراجعة.
 9. شغّل `supabase/migrations/20261229000000_services.sql` لتفعيل نشاط المنشأة والخصم والبيع بدون تحديد الموظف. الكلمات لكل نشاط في `lib/activity.ts`.
 10. شغّل `supabase/migrations/20261229100000_options.sql` لتفعيل التصنيفات والأنواع والإضافات ورقم الطلب اليومي.
+11. شغّل `supabase/migrations/20261229200000_loyalty.sql` لتفعيل نظام الولاء. إذا أعدت تشغيل الملفين 9 أو 10 بعده، أعد تشغيله بعدهما.
 
 ## النشر للتجربة على Netlify
 

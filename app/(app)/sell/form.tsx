@@ -9,7 +9,9 @@ import { discountOf, discountProblem, type Unit } from "@/lib/discount";
 import { lineKey, priceLine, type Line, type Priced } from "@/lib/options";
 import { PAYMENTS, type Payment } from "@/lib/sales";
 import { Icon } from "../icons";
+import { whatsappNumber } from "@/lib/whatsapp";
 import { createSale } from "./actions";
+import { CustomerBox, NOBODY, type Customer } from "./customer";
 import { Customize } from "./customize";
 
 type Option = { id: string; name: string };
@@ -21,6 +23,7 @@ export function SaleForm({
   services,
   barbers,
   words,
+  loyalty,
   optional,
   maxDiscount,
 }: {
@@ -28,6 +31,8 @@ export function SaleForm({
   services: Priced[];
   barbers: Option[];
   words: Words;
+  /** نظام الولاء مفعّل */
+  loyalty: boolean;
   /** البيع بدون تحديد الموظف مسموح */
   optional: boolean;
   /** نسبة من 100. صفر = ما يظهر الخصم */
@@ -43,6 +48,7 @@ export function SaleForm({
   const [discountOpen, setDiscountOpen] = useState(false);
   const [discountText, setDiscountText] = useState("");
   const [unit, setUnit] = useState<Unit>("amount");
+  const [customer, setCustomer] = useState<Customer>(NOBODY);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   // نفس الرقم مع إعادة المحاولة فلا تتكرر العملية، ورقم جديد إذا تغيّرت العملية نفسها
@@ -53,7 +59,10 @@ export function SaleForm({
   const subtotal = items.reduce((sum, s) => sum + s.price * s.line.qty, 0);
   const discount = discountOpen ? discountOf(discountText, unit, subtotal) : 0;
   const problem = discountProblem(discount, subtotal, maxDiscount);
-  const total = problem ? subtotal : subtotal - discount!;
+  const afterDiscount = problem ? subtotal : subtotal - discount!;
+  const reward = customer.redeem && customer.card ? Math.min(afterDiscount, customer.card.value) : 0;
+  const total = afterDiscount - reward;
+  const free = reward > 0 && total === 0; // المكافأة غطت المبلغ، فما فيه طريقة دفع
   const barber = workers.some((b) => b.id === chosen) ? chosen : "";
 
   const categories = [...new Set(services.map((s) => s.category))].sort((a, b) =>
@@ -81,13 +90,15 @@ export function SaleForm({
     if (pending) return;
     if (!items.length) return setError(words.pick);
     if (!barber) return setError(`اختر ${words.the}`);
-    if (!payment) return setError("اختر طريقة الدفع");
+    if (!payment && !free) return setError("اختر طريقة الدفع");
     if (problem) return setError(problem);
+    const phone = customer.phone.trim() ? whatsappNumber(customer.phone) : "";
+    if (phone === null) return setError("رقم العميل غير صحيح. اكتبه مثل 0501234567 أو امسحه");
 
     const sale = {
       branchId,
       barberId: barber === NONE.id ? null : barber,
-      payment,
+      payment: free ? "cash" : payment,
       items: items.map(({ line }) => ({
         service_id: line.id,
         qty: line.qty,
@@ -96,6 +107,7 @@ export function SaleForm({
       })),
       total,
       discount: discount!,
+      ...(phone && { customer: { phone, name: customer.name.trim(), redeem: reward > 0 } }),
     };
     const content = JSON.stringify(sale);
     if (request.current.content !== content) request.current = { content, id: crypto.randomUUID() };
@@ -106,6 +118,7 @@ export function SaleForm({
         if ("id" in result) return router.push(`/receipts/${result.id}?new=1`);
         setError(result.error);
         if (result.stale) router.refresh();
+        if (result.stale && customer.redeem) setCustomer(NOBODY); // نقرأ الرصيد من جديد
       } catch {
         setError("انقطع الاتصال. اضغط «إتمام البيع» مرة ثانية بدون تغيير، وما راح تتكرر العملية");
       }
@@ -230,16 +243,27 @@ export function SaleForm({
             }}
           />
         )}
-        <Choices
-          title="طريقة الدفع"
-          name="payment"
-          options={Object.entries(PAYMENTS).map(([id, name]) => ({ id, name }))}
-          value={payment}
-          onChange={(v) => {
-            setPayment(v as Payment);
-            setError("");
-          }}
-        />
+        {loyalty && (
+          <CustomerBox
+            value={customer}
+            onChange={(c) => {
+              setCustomer(c);
+              setError("");
+            }}
+          />
+        )}
+        {!free && (
+          <Choices
+            title="طريقة الدفع"
+            name="payment"
+            options={Object.entries(PAYMENTS).map(([id, name]) => ({ id, name }))}
+            value={payment}
+            onChange={(v) => {
+              setPayment(v as Payment);
+              setError("");
+            }}
+          />
+        )}
 
         {payment === "cash" && total > 0 && <Cash key={total} total={total} />}
 
