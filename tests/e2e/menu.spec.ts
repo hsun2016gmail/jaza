@@ -29,6 +29,7 @@ test("قائمة المالك: كل رابط فيها يفتح شاشته ويت
     ["/manage/branches", "الإعدادات", "الفروع"],
     ["/manage/shop", "الإعدادات", "الشعار وبيانات المحل"],
     ["/manage/settings", "الإعدادات", "النشاط والخصم"],
+    ["/support", "الدعم والمشاكل"],
     ["/home", "الرئيسية"],
   ];
   for (const [path, ...names] of links) {
@@ -41,7 +42,6 @@ test("قائمة المالك: كل رابط فيها يفتح شاشته ويت
   }
 
   await open();
-  await expect(nav.getByRole("link", { name: "الدعم بالواتساب" })).toHaveAttribute("href", /^https:\/\/wa\.me\/9665\d{8}\?text=/);
   const settings = nav.getByRole("button", { name: "الإعدادات" });
   if ((await settings.getAttribute("aria-expanded")) === "false") await settings.click();
   await expect(nav.getByRole("link", { name: "الفروع" })).toBeVisible();

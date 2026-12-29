@@ -2,7 +2,7 @@ import type { Viewport } from "next";
 import Link from "next/link";
 import { wordsOf } from "@/lib/activity";
 import { isPlatformAdmin, requireMe } from "@/lib/auth";
-import { formatDay } from "@/lib/day";
+import { addDays, businessDay, formatDay } from "@/lib/day";
 import { can, jobOf, PERMISSIONS, type Permission } from "@/lib/permissions";
 import { sellingStopped, STOPPED } from "@/lib/subscription";
 import { SUPPORT_WHATSAPP } from "@/lib/contact";
@@ -23,7 +23,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     admin,
     items: wordsOf(me.org).items,
     prep: wordsOf(me.org).orders || !!me.org.prep_on,
-    support: whatsappLink(`السلام عليكم، أحتاج مساعدة في كاشير جازة. المنشأة: ${me.org.name}`, SUPPORT_WHATSAPP),
   };
   return (
     <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] print:block">
@@ -78,9 +77,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         ) : (
           me.role === "owner" &&
-          me.org.trial_last_day && (
+          me.org.trial_last_day &&
+          (!me.org.subscribed || addDays(businessDay(new Date(), me.org.timezone, me.org.day_start_hour), 7) >= me.org.trial_last_day) && (
             <p role="status" className="border-b border-line bg-white px-4 py-2 text-center text-sm print:hidden">
-              تجربة مجانية، آخر يوم: {formatDay(me.org.trial_last_day)}
+              {me.org.subscribed ? "اشتراكك قارب ينتهي" : "تجربة مجانية"}، آخر يوم: {formatDay(me.org.trial_last_day)}
             </p>
           )
         )}

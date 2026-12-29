@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  redirects: async () => [{ source: "/subscribers/:path*", destination: "/hq/subscribers/:path*", permanent: false }],
   headers: async () => [
     {
       source: "/:path*",

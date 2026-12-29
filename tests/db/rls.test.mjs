@@ -980,3 +980,82 @@ test("التحضير: يدخل مع البيع إذا كان مفعّلاً، و
   await admin("update prep_orders set created_at = now() - interval '13 hours' where sale_id = $1", [one.id]);
   assert.equal((await queue(U.owner)).waiting.length, 0); // طلبات أمس ما تتراكم
 });
+
+test("JAZA HQ: كل موظف إدارة بصلاحياته، والمنشآت ما توصل لها، وكل عملية مسجلة", async () => {
+  await db.exec(read("../../supabase/migrations/20270101100000_hq.sql"));
+  const me = (u) => as(u, "select hq_me() m").then((r) => r[0].m);
+  const data = (u) => as(u, "select hq_data() d").then((r) => r[0].d);
+  const login = async (n) => (await admin("insert into auth.users (email) values ($1) returning id", [`${n}@jaza.test`]))[0].id;
+  const [support, billing, former] = [await login("support"), await login("billing"), await login("former")];
+  const save = (u, id, perms, active = true) => as(u, "select save_hq_member($1, 'موظف', $2, $3)", [id, perms, active]);
+  await save(U.owner, support, ["support"]);
+  await save(U.owner, billing, ["billing"]);
+  await save(U.owner, former, ["billing", "support", "subscribers"], false);
+  for (const u of [support, U.otherOwner, U.cashier1]) await assert.rejects(save(u, support, ["billing"]), /not_allowed/);
+  await assert.rejects(save(U.owner, U.otherOwner, ["billing"]), /not_allowed/); // حساب منشأة ما يصير من الإدارة
+  await assert.rejects(save(U.owner, support, ["owner"]), /check constraint/);
+
+  assert.equal((await me(U.owner)).owner, true);
+  assert.deepEqual([(await me(support)).owner, (await me(support)).permissions], [false, ["support"]]);
+  for (const u of [U.otherOwner, U.cashier1, U.stranger, former]) {
+    assert.equal(await me(u), null);
+    await assert.rejects(data(u), /not_allowed/);
+  }
+  await assert.rejects(as(null, "select hq_data()", [], "anon"), denied);
+
+  const pay = (u, o = {}) => as(u, "select record_payment($1, $2, '2027-01-01', 1, $3, '', $4)", [o.org ?? X.org2, o.amount ?? 9900, o.until ?? "2030-01-01", o.key ?? randomUUID()]);
+  const org = async () => (await admin("select trial_last_day::text d, subscribed, suspended from organizations where id = $1", [X.org2]))[0];
+  await admin("update organizations set suspended = true where id = $1", [X.org2]);
+  const key = randomUUID();
+  await pay(billing, { key });
+  await admin("update organizations set trial_last_day = '2030-02-02' where id = $1", [X.org2]);
+  await pay(billing, { key }); // إعادة نفس الدفعة ما تغيّر شي
+  assert.deepEqual(await org(), { d: "2030-02-02", subscribed: true, suspended: false });
+  for (const u of [support, U.otherOwner, former]) await assert.rejects(pay(u), /not_allowed/);
+  await assert.rejects(pay(billing, { org: X.org }), /subscriber_not_found/); // منشأة مالك النظام
+  await assert.rejects(pay(billing, { amount: 0 }), /check constraint/);
+  const set = (u, off) => as(u, "select set_subscriber($1, '2030-03-03', $2)", [X.org2, off]);
+  await assert.rejects(set(support, true), /not_allowed/);
+  await set(billing, false);
+  const info = (u) => as(u, "select save_subscriber_info($1, '966512345678', 'يفضّل العصر')", [X.org2]);
+  await assert.rejects(info(billing), /not_allowed/);
+  await info(U.owner);
+
+  // المشاكل
+  const open = (u, message = "الطابعة ما تشتغل", k = randomUUID()) => as(u, "select open_ticket('problem', $1, $2)", [message, k]);
+  const k = randomUUID();
+  await open(U.otherOwner, undefined, k);
+  await open(U.otherOwner, undefined, k);
+  await assert.rejects(open(U.cashier1), /not_allowed/);
+  await assert.rejects(open(U.otherOwner, "  ا "), /check constraint/);
+  const mine = await as(U.otherOwner, "select * from support_tickets");
+  assert.equal(mine.length, 1);
+  assert.equal((await as(U.owner, "select * from support_tickets")).length, 0); // كل منشأة تشوف رسائلها فقط
+  for (const sql of ["update support_tickets set reply = 'x'", "delete from support_tickets"]) await assert.rejects(as(U.otherOwner, sql), denied);
+  const answer = (u) => as(u, "select answer_ticket($1, 'حدّث التطبيق', true)", [mine[0].id]);
+  for (const u of [billing, U.otherOwner]) await assert.rejects(answer(u), /not_allowed/);
+  await answer(support);
+  assert.deepEqual((({ reply, closed }) => ({ reply, closed }))((await as(U.otherOwner, "select * from support_tickets"))[0]), { reply: "حدّث التطبيق", closed: true });
+  for (let i = 0; i < 10; i++) await open(U.otherOwner);
+  await assert.rejects(open(U.otherOwner), /too_many_tickets/);
+
+  // كل واحد يوصله اللي يخصه، وما أحد يشوف مبالغ المبيعات
+  const [s, b, o] = [await data(support), await data(billing), await data(U.owner)];
+  assert.deepEqual([s, b, o].map((d) => [d.payments.length, d.tickets.length, d.members.length, d.log.length > 0]), [[0, 11, 0, false], [1, 0, 0, false], [1, 11, 3, true]]);
+  const row = o.subscribers.find((x) => x.id === X.org2);
+  assert.deepEqual([row.phone, row.note, row.subscribed], ["966512345678", "يفضّل العصر", true]);
+  assert.ok(!o.subscribers.some((x) => x.id === X.org) && !JSON.stringify(o.subscribers).includes("total"));
+  for (const u of [support, billing]) for (const t of ["sales", "organizations", "profiles", "expenses"]) assert.equal((await as(u, `select * from ${t}`)).length, 0, t);
+
+  await as(billing, "select void_payment($1)", [o.payments[0].id]);
+  await as(billing, "select void_payment($1)", [o.payments[0].id]);
+  assert.equal((await org()).subscribed, false);
+  await assert.rejects(as(support, "select void_payment($1)", [o.payments[0].id]), /not_allowed/);
+  await as(U.owner, "select log_password_change($1)", [U.otherOwner]);
+  for (const [u, who] of [[U.owner, U.cashier1], [billing, U.otherOwner]]) await assert.rejects(as(u, "select log_password_change($1)", [who]), /not_allowed/);
+  const actions = (await data(U.owner)).log.map((l) => l.action).join("\n");
+  for (const a of ["سجّل دفعة 99.00 ريال", "ألغى دفعة", "غيّر آخر يوم من 2030-02-02 إلى 2030-03-03", "أغلق مشكلة", "غيّر كلمة المرور", "عدّل جوال"]) assert.equal(actions.split(a).length, 2, a);
+  await assert.rejects(as(U.owner, "delete from private.hq_log"), denied);
+  await save(U.owner, support, ["support"], false); // الإيقاف يسري فوراً
+  await assert.rejects(data(support), /not_allowed/);
+});

@@ -25,6 +25,23 @@ export function Field({
   );
 }
 
+export function TextArea({ label, hint, ...area }: { label: string; hint?: string } & React.ComponentProps<"textarea">) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
+      <textarea rows={4} {...area} id={id} aria-describedby={hint && `${id}-hint`} className={`${control} py-2 leading-7`} />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-sm text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Select({
   label,
   hint,

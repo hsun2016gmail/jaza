@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { wordsOf } from "@/lib/activity";
-import { requireOwner } from "@/lib/auth";
+import { isPlatformAdmin, requireOwner } from "@/lib/auth";
 import { dashboard, topItems } from "@/lib/dashboard";
 import { addDays, businessDay, formatDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
 import { PAYMENTS, type Payment } from "@/lib/sales";
+import { followUp } from "@/lib/hq";
 import { shortages } from "@/lib/stock";
+import { getHq } from "@/app/hq/data";
 import { readStock } from "../stock/data";
 import { Icon, type IconName } from "../icons";
 import { WeekChart } from "./chart";
@@ -18,13 +20,16 @@ export default async function HomePage() {
   const now = new Date();
   // نتوقع توقيت المنشأة ونقرأ مع الحساب بنفس اللحظة، ويوم زيادة احتياطاً لو اختلف
   const guess = businessDay(now, "Asia/Riyadh", 5);
-  const [me, setup, sales, items, stock] = await Promise.all([
+  const [me, setup, sales, items, stock, platform] = await Promise.all([
     requireOwner(),
     readSetup(),
     readSince(addDays(guess, -14)),
     readItems(addDays(guess, -6)),
     readStock(),
+    isPlatformAdmin().then((admin) => (admin ? getHq() : null)),
   ]);
+  const due = platform?.subscribers.filter(followUp).length ?? 0;
+  const open = platform?.tickets.filter((t) => !t.closed).length ?? 0;
   const words = wordsOf(me.org);
   const today = businessDay(now, me.org.timezone, me.org.day_start_hour);
   const d = dashboard(sales, today, now);
@@ -83,6 +88,18 @@ export default async function HomePage() {
         <h1 className="text-2xl font-bold">أهلاً {me.name}</h1>
         <p className="text-muted">{formatDay(today)}</p>
       </header>
+
+      {platform?.ready && due + open > 0 && (
+        <Link href="/hq" className="flex items-center gap-3 rounded-2xl border border-action bg-white p-4 lg:col-span-3">
+          <Icon name="badge" className="size-7 text-action" />
+          <span className="min-w-0">
+            <span className="block font-bold text-action">JAZA HQ</span>
+            <span className="block text-sm text-muted">
+              مشاكل مفتوحة: {open}، تحتاج متابعة: {due}
+            </span>
+          </span>
+        </Link>
+      )}
 
       {next && (
         <section aria-labelledby="steps" className={`${card} lg:col-span-3`}>

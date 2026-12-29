@@ -4,7 +4,7 @@ import { supabaseEnv } from "./env";
 
 /**
  * اتصال بالمفتاح السري: يتجاوز كل صلاحيات RLS. استخدمه فقط لإدارة حسابات الدخول،
- * وبعد requireOwner والتأكد أن الهدف من نفس المنشأة، أو بعد requirePlatformAdmin.
+ * وبعد requireOwner والتأكد أن الهدف من نفس المنشأة، أو بعد requireHq.
  */
 export function createAdminClient() {
   const secret = process.env.SUPABASE_SECRET_KEY;

@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import type { HqMe, HqPermission } from "./hq";
 import type { Shop } from "./shop";
 import { can, homeOf, type Permission } from "./permissions";
 import { createClient } from "./supabase";
@@ -17,6 +18,8 @@ type Person = {
     day_start_hour: number;
     trial_last_day?: string | null;
     suspended?: boolean;
+    /** دفع اشتراكاً. ناقصة لين يتشغّل ملف JAZA HQ */
+    subscribed?: boolean;
     /** الثلاثة غير موجودة لين يتشغّل ملف أنشطة الخدمات */
     activity?: string;
     sell_without_worker?: boolean;
@@ -57,7 +60,8 @@ export const requireMe = cache(async (): Promise<Me> => {
     .eq("user_id", auth.claims.sub)
     .maybeSingle();
   if (error) throw new Error(`تعذر قراءة حساب المستخدم: ${error.message}`);
-  if (!data?.active || !data.org) redirect("/no-access");
+  // موظف إدارة جازة حسابه بدون منشأة
+  if (!data?.active || !data.org) redirect((await hqMe()) ? "/hq" : "/no-access");
 
   return { ...data, userId: auth.claims.sub } as unknown as Me;
 });
@@ -76,12 +80,24 @@ export async function requireCan(p: Permission) {
   return me;
 }
 
-/** مدير النظام: يضيف المنشآت المشتركة. ما له صلاحية على مبيعاتها. */
+/** مالك النظام. ما له صلاحية على مبيعات المنشآت المشتركة. */
 export const isPlatformAdmin = cache(async () => {
   return (await (await createClient()).rpc("is_platform_admin")).data === true;
 });
 
-export async function requirePlatformAdmin() {
-  const [, admin] = await Promise.all([requireMe(), isPlatformAdmin()]);
-  if (!admin) redirect("/sell");
+/** حساب المستخدم في JAZA HQ. null لأي أحد خارج إدارة الشركة. */
+export const hqMe = cache(async (): Promise<HqMe | null> => {
+  const { data, error } = await (await createClient()).rpc("hq_me");
+  if (!error) return data as HqMe | null;
+  // قبل تشغيل ملف HQ: المالك فقط
+  return (await isPlatformAdmin()) ? { owner: true, name: "", permissions: ["subscribers", "billing", "support"] } : null;
+});
+
+/** لشاشات وأوامر JAZA HQ. "owner" للمالك فقط، وبدون صلاحية يكفي أنه من الإدارة. */
+export async function requireHq(p?: HqPermission | "owner"): Promise<HqMe> {
+  if (!(await isSignedIn())) redirect("/login");
+  const me = await hqMe();
+  if (!me) redirect("/sell");
+  if (p && (p === "owner" ? !me.owner : !me.permissions.includes(p))) redirect("/hq");
+  return me;
 }

@@ -12,7 +12,8 @@ export function List({
 }: {
   title: string;
   href: string;
-  add: string;
+  /** بدونها ما يظهر زر الإضافة */
+  add?: string;
   empty: string;
   rows: Row[];
 }) {
@@ -20,12 +21,12 @@ export function List({
     <>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-bold">{title}</h1>
-        <Link
+        {add && <Link
           href={`${href}/new`}
           className="grid min-h-11 place-items-center rounded-xl bg-action px-4 font-bold text-white"
         >
           {add}
-        </Link>
+        </Link>}
       </div>
       {rows.length === 0 && (
         <p className="mt-4 rounded-2xl border border-line bg-white p-4 text-muted">{empty}</p>

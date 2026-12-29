@@ -43,7 +43,8 @@ test("من صفحة التعريف إلى أول فرع بدون تدخل أحد
 
   const admin = await (await browser.newContext()).newPage();
   await login(admin, "owner");
-  await go(admin, "الإعدادات", "المشتركون");
+  await go(admin, "إدارة جازة HQ");
+  await admin.getByRole("link", { name: "المشتركون" }).click();
   const row = admin.getByRole("listitem").filter({ hasText: `صالون ${id}` });
   await expect(row).toContainText("سجّل بنفسه");
   await row.click();

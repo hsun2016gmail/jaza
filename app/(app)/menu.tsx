@@ -8,9 +8,9 @@ import { Icon, type IconName } from "./icons";
 
 type Page = { href: string; name: string };
 type Entry = { name: string; icon: IconName } & ({ href: string } | { pages: Page[] });
-type Props = { items: string; /** شاشة التحضير لأنشطة الطلبات */ prep: boolean; admin: boolean; support: string };
+type Props = { items: string; /** شاشة التحضير لأنشطة الطلبات */ prep: boolean; admin: boolean };
 
-const entriesOf = ({ items, prep, admin, support }: Props): Entry[] => [
+const entriesOf = ({ items, prep, admin }: Props): Entry[] => [
   { name: "الرئيسية", icon: "home", href: "/home" },
   { name: "البيع", icon: "sell", href: "/sell" },
   { name: "الإيصالات", icon: "receipt", href: "/receipts" },
@@ -59,10 +59,10 @@ const entriesOf = ({ items, prep, admin, support }: Props): Entry[] => [
       { href: "/manage/branches", name: "الفروع" },
       { href: "/manage/shop", name: "الشعار وبيانات المحل" },
       { href: "/manage/settings", name: "النشاط والخصم" },
-      ...(admin ? [{ href: "/subscribers", name: "المشتركون" }] : []),
     ],
   },
-  { name: "الدعم بالواتساب", icon: "help", href: support },
+  ...(admin ? [{ name: "إدارة جازة HQ", icon: "badge" as const, href: "/hq" }] : []),
+  { name: "الدعم والمشاكل", icon: "help", href: "/support" },
 ];
 
 const row =
@@ -85,12 +85,10 @@ export function Menu({ onNavigate, ...props }: Props & { onNavigate?: () => void
       <div className="grid gap-1">
         {entries.map((e) => {
           if (!("pages" in e)) {
-            const outside = e.href.startsWith("http");
             return (
               <div key={e.name}>
                 <Link
                   href={e.href}
-                  {...(outside && { target: "_blank", rel: "noopener noreferrer" })}
                   aria-current={e.href === current ? "page" : undefined}
                   onClick={onNavigate}
                   className={row}

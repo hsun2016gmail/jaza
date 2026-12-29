@@ -1,10 +1,12 @@
-import { Field } from "../../manage/_ui/fields";
-import { ActionForm } from "../../manage/_ui/form";
-import { addSubscriber } from "../actions";
+import { Field } from "@/app/(app)/manage/_ui/fields";
+import { ActionForm } from "@/app/(app)/manage/_ui/form";
+import { requireHq } from "@/lib/auth";
+import { addSubscriber } from "@/app/hq/actions";
 
-export default function NewSubscriber() {
+export default async function NewSubscriber() {
+  await requireHq("subscribers");
   return (
-    <ActionForm title="مشترك جديد" action={addSubscriber} back="/subscribers">
+    <ActionForm title="مشترك جديد" action={addSubscriber} back="/hq/subscribers">
       <Field label="اسم المنشأة" name="name" />
       <Field label="اسم المالك" name="owner" />
       <Field label="بريد المالك" name="email" type="email" dir="ltr" />
