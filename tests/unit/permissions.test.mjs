@@ -8,5 +8,5 @@ test("الأدوار: قبل الملف مثل الكاشير، والمالك �
   assert.equal(can({ role: "owner", permissions: [] }, "void_any"), true);
   for (const j of JOBS) assert.equal(jobOf({ permissions: j.permissions.toReversed() }), j.name);
   assert.equal(jobOf({ permissions: ["sell", "report"] }), "موظف");
-  assert.deepEqual([["report", "expenses"], ["expenses"], []].map((permissions) => homeOf({ role: "cashier", permissions })), ["/report", "/expenses", "/receipts"]);
+  assert.deepEqual([["report", "expenses"], ["expenses"], ["prep"], []].map((permissions) => homeOf({ role: "cashier", permissions })), ["/report", "/expenses", "/prep", "/receipts"]);
 });

@@ -3,11 +3,11 @@ import { JOBS } from "@/lib/permissions";
 import { addCashier } from "../../actions";
 import { BranchSelect, Field } from "../../_ui/fields";
 import { ActionForm } from "../../_ui/form";
-import { getBranches, stockReady } from "../../data";
+import { getBranches, missingPermissions } from "../../data";
 import { Permissions } from "../permissions";
 
 export default async function NewCashier() {
-  const [me, branches, stock] = await Promise.all([requireOwner(), getBranches(), stockReady()]);
+  const [me, branches, hidden] = await Promise.all([requireOwner(), getBranches(), missingPermissions()]);
   return (
     <ActionForm title="مستخدم جديد" action={addCashier} back="/manage/cashiers">
       <Field label="اسم الموظف" name="name" />
@@ -20,7 +20,7 @@ export default async function NewCashier() {
         autoComplete="new-password"
         hint="8 أحرف أو أكثر. أعطها للموظف مع البريد."
       />
-      {me.permissions && <Permissions stock={stock} value={JOBS[0].permissions} />}
+      {me.permissions && <Permissions hidden={hidden} value={JOBS[0].permissions} />}
     </ActionForm>
   );
 }

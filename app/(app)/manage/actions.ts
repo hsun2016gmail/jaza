@@ -174,9 +174,9 @@ export async function saveBarber(id: string | null, _: FormState, form: FormData
 function permissionsOf(form: FormData) {
   if (!form.has("permissions")) return {};
   const permissions = (Object.keys(PERMISSIONS) as Permission[]).filter((p) => form.has(`can_${p}`));
-  return permissions.some((p) => p === "sell" || p === "report" || p === "expenses" || p === "stock") ? { permissions } : null;
+  return permissions.some((p) => ["sell", "report", "expenses", "stock", "prep"].includes(p)) ? { permissions } : null;
 }
-const NO_SCREEN = "اختر البيع أو التقرير أو المصاريف أو المخزون على الأقل، عشان يلقى الموظف شاشة يفتحها";
+const NO_SCREEN = "اختر البيع أو التقرير أو المصاريف أو المخزون أو التحضير على الأقل، عشان يلقى الموظف شاشة يفتحها";
 
 export async function addCashier(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireOwner();

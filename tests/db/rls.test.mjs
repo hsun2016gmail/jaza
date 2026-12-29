@@ -163,7 +163,7 @@ test("ما أحد يكتب على العمليات مباشرة، ولا يحذ�
     await assert.rejects(as(u, "update branches set next_receipt_no = 1"), denied);
   }
   for (const sql of ["delete from sale_items", "delete from sales", "update sales set total = 1", "update sale_items set price = 1", "truncate sales cascade"])
-    await assert.rejects(as(null, sql, [], "service_role"), /sale_is_immutable|permission denied for table stock_moves/, sql);
+    await assert.rejects(as(null, sql, [], "service_role"), /sale_is_immutable|permission denied for table (stock_moves|prep_orders)/, sql);
 });
 
 test("الإلغاء يحتاج سبباً، ومرة واحدة، والعملية تبقى", async () => {
@@ -930,4 +930,53 @@ test("المنيو: مقفل حتى يتفعّل، وبأسعار الفرع، �
   await as(U.owner, "update branches set active = true where id = $1", [X.b2]);
   assert.equal(await open(await link(X.b3)), null); // منشأة ثانية ما فعّلته
   assert.equal(await open(randomUUID()), null);
+});
+
+test("التحضير: يدخل مع البيع إذا كان مفعّلاً، والباريستا يشوف فرعه بدون أسعار", async () => {
+  const setPerms = (list, who = U.cashier1) => as(U.owner, "update profiles set permissions = $1 where user_id = $2", [list, who]);
+  const file = "../../supabase/migrations/20270101000000_prep.sql";
+  const supervisor = ["sell", "void", "void_any", "discount", "report", "expenses", "stock"];
+  await setPerms(supervisor);
+  await db.exec(read(file)); // إعادة التشغيل ما تغيّر صلاحيات أحد
+  assert.deepEqual((await admin("select permissions from profiles where user_id = $1", [U.cashier1]))[0].permissions, supervisor);
+  const queue = (u, b = X.b1) => as(u, "select prep_queue($1) q", [b]).then((r) => r[0].q);
+  const set = (u, id, ready = true) => as(u, "select set_prep($1, $2)", [id, ready]);
+
+  await sell(U.cashier1); // الشاشة موقوفة
+  assert.deepEqual(await queue(U.owner), { waiting: [], ready: [] });
+  assert.equal((await as(U.cashier1, "update organizations set prep_on = true")).affected, 0);
+  await as(U.owner, "update organizations set prep_on = true");
+  const key = randomUUID();
+  const one = await sell(U.cashier1, { key });
+  await sell(U.cashier1, { key }); // انقطع النت وانعاد الطلب
+  const two = await sell(U.cashier1, { items: [{ service_id: X.cut, qty: 2 }], total: 8000 });
+
+  await assert.rejects(queue(U.cashier1), /not_allowed/); // يبيع وما له صلاحية التحضير
+  await setPerms(["prep"]);
+  const q = await queue(U.cashier1);
+  assert.deepEqual(q.waiting.map((o) => o.id), [one.id, two.id]);
+  assert.deepEqual([q.waiting[1].items[0].qty, q.waiting[1].order_no, q.waiting[1].minutes, q.waiting[1].voided], [2, two.order_no, 0, false]);
+  for (const secret of ["price", "total", "payment", "customer"]) assert.ok(!JSON.stringify(q).includes(secret), secret);
+  assert.ok((await as(U.cashier1, "select cashier_id from sales")).every((r) => r.cashier_id === U.cashier1)); // عملياته السابقة هو فقط
+  await assert.rejects(sell(U.cashier1), /not_allowed/);
+
+  await set(U.cashier1, one.id);
+  await set(U.cashier1, one.id); // ضغطتين
+  assert.deepEqual([(await queue(U.owner)).waiting.length, (await queue(U.owner)).ready], [1, [{ id: one.id, order_no: one.order_no }]]);
+  await set(U.owner, one.id, false);
+  assert.deepEqual((await queue(U.owner)).waiting.map((o) => o.id), [one.id, two.id]); // يرجع لمكانه
+  await cancel(U.owner, two.id);
+  assert.equal((await queue(U.cashier1)).waiting[1].voided, true);
+  await set(U.cashier1, two.id);
+  assert.deepEqual([(await queue(U.cashier1)).waiting.length, (await queue(U.cashier1)).ready.length], [1, 0]);
+
+  // الفروع والمنشآت مفصولة
+  for (const [u, b] of [[U.cashier1, X.b2], [U.cashier1, X.b3], [U.owner, X.b3], [U.otherOwner, X.b1], [U.owner, randomUUID()], [U.stopped, X.b1]]) await assert.rejects(queue(u, b), /not_allowed/);
+  await assert.rejects(set(U.otherOwner, one.id), /not_allowed/);
+  await assert.rejects(set(U.owner, randomUUID()), /not_allowed/);
+  await assert.rejects(set(U.owner, one.id, null), /not_allowed/);
+  await assert.rejects(as(null, "select prep_queue($1)", [X.b1], "anon"), denied);
+  for (const sql of ["select * from prep_orders", "delete from prep_orders", "update prep_orders set ready_at = now()"]) await assert.rejects(as(U.owner, sql), denied);
+  await admin("update prep_orders set created_at = now() - interval '13 hours' where sale_id = $1", [one.id]);
+  assert.equal((await queue(U.owner)).waiting.length, 0); // طلبات أمس ما تتراكم
 });

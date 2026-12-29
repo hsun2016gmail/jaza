@@ -9,7 +9,7 @@ export default async function CashiersPage() {
       title="الفريق"
       href="/manage/cashiers"
       add="أضف مستخدماً"
-      empty="أضف حساب دخول لكل كاشير أو مشرف أو محاسب، وحدد صلاحياته."
+      empty="أضف حساب دخول لكل كاشير أو باريستا أو مشرف أو محاسب، وحدد صلاحياته."
       rows={cashiers.map((c) => ({ id: c.id, title: c.name, note: `${jobOf(c)}، ${c.branch.name}`, active: c.active }))}
     />
   );

@@ -124,7 +124,7 @@ try {
     .createServer((req, res) => {
       const m = req.url.match(/^\/(auth|rest)\/v1(\/.*)$/);
       const open = m && m[2].startsWith("/.well-known/");
-      if (!m || (!open && ![KEY, SECRET].includes(req.headers.apikey))) return res.writeHead(401).end();
+      if (!m || (!open && req.method !== "OPTIONS" && ![KEY, SECRET].includes(req.headers.apikey))) return res.writeHead(401).end();
       const headers = { ...req.headers };
       if (headers.authorization === `Bearer ${KEY}`) delete headers.authorization;
       if (headers.apikey === SECRET) headers.authorization = `Bearer ${service}`;

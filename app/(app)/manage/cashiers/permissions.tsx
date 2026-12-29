@@ -9,9 +9,9 @@ const HINTS: Partial<Record<Permission, string>> = {
 };
 
 /** الدور يعبّي الصلاحيات، وتقدر تغيّر أي وحدة منها. */
-export function Permissions({ value, stock }: { value: string[]; stock: boolean }) {
+export function Permissions({ value, hidden }: { value: string[]; /** ما تشغّل ملفها في قاعدة البيانات بعد */ hidden: Permission[] }) {
   const [chosen, setChosen] = useState(value);
-  const known = (p: string) => stock || p !== "stock";
+  const known = (p: string) => !(hidden as string[]).includes(p);
   const job = jobOf({ permissions: chosen });
   return (
     <fieldset className="rounded-xl border border-line p-3">
@@ -21,7 +21,7 @@ export function Permissions({ value, stock }: { value: string[]; stock: boolean 
         <input key={p} type="hidden" name={`can_${p}`} value="1" />
       ))}
       <div className="grid grid-cols-2 gap-2">
-        {JOBS.map((j) => (
+        {JOBS.filter((j) => j.permissions.some(known)).map((j) => (
           <button
             key={j.name}
             type="button"

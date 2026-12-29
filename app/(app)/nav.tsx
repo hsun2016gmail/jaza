@@ -15,6 +15,7 @@ export function Nav({ allowed }: { allowed: Permission[] }) {
     ...(may("report") ? [{ href: "/report", name: "التقرير", icon: "report" as const }] : []),
     ...(may("expenses") ? [{ href: "/expenses", name: "المصاريف", icon: "wallet" as const }] : []),
     ...(may("stock") ? [{ href: "/stock", name: "المخزون", icon: "stock" as const }] : []),
+    ...(may("prep") ? [{ href: "/prep", name: "التحضير", icon: "cup" as const }] : []),
   ];
   return (
     <nav aria-label="القائمة الرئيسية" className="flex px-1 pb-1.5 lg:flex-col lg:gap-1 lg:p-3">

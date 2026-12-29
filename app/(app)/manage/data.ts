@@ -2,6 +2,7 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import type { Choice } from "@/lib/options";
+import type { Permission } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase";
 import type { Branch } from "./_ui/fields";
 
@@ -49,6 +50,11 @@ export async function optionsReady() {
 /** هل تشغّل ملف المخزون؟ صلاحيته ما تنحفظ قبله */
 export async function stockReady() {
   return !(await (await createClient()).from("stock_items").select("id").limit(1)).error;
+}
+/** صلاحيات ما تنحفظ لين يتشغّل ملفها */
+export async function missingPermissions(): Promise<Permission[]> {
+  const [me, stock] = await Promise.all([requireOwner(), stockReady()]);
+  return [...(stock ? [] : ["stock" as const]), ...(me.org.prep_on === undefined ? ["prep" as const] : [])];
 }
 export const getBarbers = () => read<Barber>("barbers", "*, branch:branches(id, name)");
 export async function getCashiers() {

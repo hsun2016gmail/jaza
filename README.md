@@ -66,6 +66,7 @@ select private.setup_organization(
 13. شغّل `supabase/migrations/20261230100000_shop.sql` للشعار وبيانات المحل ونسخة الإيصال الرقمية.
 14. شغّل `supabase/migrations/20261231000000_stock.sql` للمخزون والصور.
 15. شغّل `supabase/migrations/20261231100000_menu.sql` للمنيو الرقمي.
+16. شغّل `supabase/migrations/20270101000000_prep.sql` لشاشة التحضير.
 
 ## النشر للتجربة على Netlify
 

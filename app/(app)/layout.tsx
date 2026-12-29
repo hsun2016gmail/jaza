@@ -22,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const menu = {
     admin,
     items: wordsOf(me.org).items,
+    prep: wordsOf(me.org).orders || !!me.org.prep_on,
     support: whatsappLink(`السلام عليكم، أحتاج مساعدة في كاشير جازة. المنشأة: ${me.org.name}`, SUPPORT_WHATSAPP),
   };
   return (
@@ -54,7 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Menu {...menu} />
           </div>
         ) : (
-          <Nav allowed={(Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me, p))} />
+          <Nav allowed={(Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me, p) && (p !== "prep" || me.org.prep_on))} />
         )}
         <div className="mt-auto hidden p-5 lg:block">
           <LogoutButton />

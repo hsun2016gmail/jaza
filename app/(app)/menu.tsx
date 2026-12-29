@@ -8,12 +8,13 @@ import { Icon, type IconName } from "./icons";
 
 type Page = { href: string; name: string };
 type Entry = { name: string; icon: IconName } & ({ href: string } | { pages: Page[] });
-type Props = { items: string; admin: boolean; support: string };
+type Props = { items: string; /** شاشة التحضير لأنشطة الطلبات */ prep: boolean; admin: boolean; support: string };
 
-const entriesOf = ({ items, admin, support }: Props): Entry[] => [
+const entriesOf = ({ items, prep, admin, support }: Props): Entry[] => [
   { name: "الرئيسية", icon: "home", href: "/home" },
   { name: "البيع", icon: "sell", href: "/sell" },
   { name: "الإيصالات", icon: "receipt", href: "/receipts" },
+  ...(prep ? [{ name: "شاشة التحضير", icon: "cup" as const, href: "/prep" }] : []),
   {
     name: "التقارير",
     icon: "report",
