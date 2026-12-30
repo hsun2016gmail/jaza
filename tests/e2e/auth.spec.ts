@@ -42,7 +42,7 @@ for (const name of ["stopped", "stranger"]) {
   test(`الحساب ${name} (موقوف أو بدون صالون) ما يدخل`, async ({ page }) => {
     await login(page, name);
     await expect(page.getByRole("heading", { name: "حسابك غير مفعّل" })).toBeVisible();
-    await page.goto("/");
+    await page.goto("/home");
     await expect(page).toHaveURL("/no-access");
     await page.getByRole("button", { name: "خروج" }).click();
     await expect(page).toHaveURL("/login");

@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { isSignedIn } from "@/lib/auth";
 import { parseCode } from "@/lib/hq";
 import { SUPPORT_WHATSAPP } from "@/lib/contact";
 import { whatsappLink } from "@/lib/whatsapp";
+import { Icon, type IconName } from "./(app)/icons";
+import attend from "./_landing/attend.webp";
 import report from "./_landing/report.webp";
 import sell from "./_landing/sell.webp";
 import { Logo } from "./logo";
+import { PagerDisc } from "./t/[token]/disc";
 
 const DESCRIPTION = "سجّل البيع، واعرف مبيعات كل موظف، وتابع فروعك من جوالك. تجربة مجانية 14 يوماً.";
 
@@ -23,17 +25,40 @@ export const metadata: Metadata = {
   },
 };
 
-const FEATURES = [
-  ["بيع سريع", "الخدمة أو المنتج، ثم الموظف، ثم كاش أو شبكة أو تحويل. والإجمالي ينحسب لحاله."],
-  ["كم باع كل موظف اليوم؟", "تقرير يومي لكل فرع، وفيه مبيعات كل موظف والكاش والشبكة والتحويل."],
-  ["أكثر من فرع", "السعر يختلف من فرع لفرع إذا تبغى. الكاشير يشوف فرعه، وأنت تشوف الكل."],
-  ["ما ينحذف شيء", "العملية الغلط تنلغي بسبب مكتوب، ويبقى اسم من ألغاها ووقته."],
-  ["الرواتب والمصاريف", "راتب ونسبة لكل موظف، وسلف وخصومات، وإيجار ومصاريف. ويطلع لك صافي الشهر."],
-  ["شاشة تحضير للباريستا", "الطلب يظهر عند التحضير أول ما يسجله الكاشير، وبضغطة يصير جاهزاً."],
-  ["منيو رقمي بالباركود", "العميل يصوّر الباركود ويشوف قائمتك بالصور والأسعار، وتتحدث مع كل تعديل."],
-  ["مخزون ينقص لحاله", "حدد مكونات كل منتج، وكل بيعة تنقصها من مخزون فرعها. وننبهك قبل ما يخلص الصنف."],
-  ["نظام ولاء", "أختام بعدد الزيارات أو نقاط حسب المبلغ، ومكافآت تحددها أنت. بطاقة العميل على جواله بدون تطبيق."],
-  ["إيصال بالواتساب", "ترسله للعميل أو تطبعه. وترسل تقرير اليوم لنفسك بضغطة."],
+const FEATURES: { title: string; items: [IconName, string, string][] }[] = [
+  {
+    title: "تبيع أسرع",
+    items: [
+      ["sell", "بيع بضغطات", "المنتج أو الخدمة، ثم كاش أو شبكة أو تحويل. والإجمالي ينحسب لحاله."],
+      ["cup", "شاشة تحضير", "الطلب يظهر عند الباريستا أول ما يسجله الكاشير، وبضغطة يصير جاهزاً."],
+      ["qr", "منيو بالباركود", "العميل يصوّر الباركود ويشوف قائمتك بالصور والأسعار، وتتحدث مع كل تعديل."],
+      ["receipt", "إيصال بالواتساب", "ترسله للعميل أو تطبعه، وعليه شعارك وبيانات محلك."],
+    ],
+  },
+  {
+    title: "تعرف كل شي عن محلك",
+    items: [
+      ["report", "تقرير كل يوم", "مبيعات كل فرع وكل موظف، والكاش والشبكة والتحويل. وترسله لنفسك بضغطة."],
+      ["wallet", "صافي الشهر", "رواتب ونسب وسلف وخصومات، وإيجار ومصاريف. ويطلع لك كم بقى."],
+      ["stock", "مخزون ينقص لحاله", "حدد مكونات كل منتج، وكل بيعة تنقصها من مخزون فرعها. وننبهك قبل ما يخلص الصنف."],
+      ["home", "أكثر من فرع", "السعر يختلف من فرع لفرع إذا تبغى. الموظف يشوف فرعه، وأنت تشوف الكل."],
+    ],
+  },
+  {
+    title: "تطمّن وعميلك يرجع",
+    items: [
+      ["badge", "صلاحيات لكل موظف", "كاشير أو مشرف أو باريستا أو محاسب، وأنت تحدد وش يشوف كل واحد."],
+      ["eye", "ما ينحذف شي", "العملية الغلط تنلغي بسبب مكتوب، ويبقى اسم من ألغاها ووقته."],
+      ["people", "نظام ولاء", "أختام بعدد الزيارات أو نقاط حسب المبلغ. وبطاقة العميل على جواله بدون تطبيق."],
+      ["help", "دعم من داخل النظام", "دليل استخدام تبحث فيه، وتذكرة تتابع ردها من نفس الشاشة."],
+    ],
+  },
+];
+
+const STEPS = [
+  ["سجّل محلك", "اسم المحل ونشاطه، وحسابك يجهز مباشرة."],
+  ["أضف منتجاتك وأسعارها", "وحسابات موظفيك إذا عندك أحد."],
+  ["ابدأ البيع", "من جوالك أو الآيباد أو الكمبيوتر."],
 ];
 
 const QUESTIONS = [
@@ -47,16 +72,19 @@ const primary = "grid min-h-13 place-items-center rounded-xl bg-action px-6 text
 
 export default async function Landing({ searchParams }: PageProps<"/">) {
   const code = parseCode(String((await searchParams).ref ?? ""));
-  const signup = code ? `/signup?ref=${code}` : "/signup"; // جاء من رابط مسوّق
-  if (await isSignedIn()) redirect("/home");
+  // المسجّل يشوف التعريف أيضاً، وزره يفتح لوحته بدل التسجيل. التطبيق من الأيقونة يفتح /home مباشرة
+  const inside = await isSignedIn();
+  const start = inside
+    ? { href: "/home", name: "افتح لوحتك" }
+    : { href: code ? `/signup?ref=${code}` : "/signup", name: "ابدأ تجربتك المجانية" }; // ref: جاء من رابط مسوّق
   const contact = whatsappLink("السلام عليكم، عندي سؤال عن كاشير جازة", SUPPORT_WHATSAPP);
   return (
     <>
       <header className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-4">
         <Logo />
         <p className="flex-1 text-lg font-bold">كاشير جازة</p>
-        <Link href="/login" className="grid min-h-11 place-items-center rounded-xl px-3 font-medium text-action">
-          تسجيل الدخول
+        <Link href={inside ? "/home" : "/login"} className="grid min-h-11 place-items-center rounded-xl px-3 font-medium text-action">
+          {inside ? "لوحتك" : "تسجيل الدخول"}
         </Link>
       </header>
 
@@ -69,10 +97,10 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             <p className="mt-4 max-w-md text-lg leading-8 text-muted">
               للحلاقة والكوفيهات والمغاسل والصيانة والخياطة وغيرها. سجّل البيع، واعرف مبيعات كل موظف، وتابع كل فروعك.
             </p>
-            <Link href={signup} className={`mt-6 sm:inline-grid ${primary}`}>
-              ابدأ تجربتك المجانية
+            <Link href={start.href} className={`mt-6 sm:inline-grid ${primary}`}>
+              {start.name}
             </Link>
-            <p className="mt-3 text-muted">14 يوماً مجاناً، وبدون بطاقة بنكية.</p>
+            {!inside && <p className="mt-3 text-muted">14 يوماً مجاناً، وبدون بطاقة بنكية.</p>}
           </div>
           <div className="flex justify-center gap-3">
             <Image
@@ -97,14 +125,75 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             <h2 id="features" className="text-2xl font-bold">
               وش يسوي لك؟
             </h2>
-            <dl className="mt-6 grid gap-x-10 gap-y-7 sm:grid-cols-2">
-              {FEATURES.map(([title, text]) => (
+            <div className="mt-6 grid gap-10 md:grid-cols-3 md:gap-8">
+              {FEATURES.map(({ title, items }) => (
                 <div key={title}>
-                  <dt className="text-lg font-bold">{title}</dt>
-                  <dd className="mt-1 leading-7 text-muted">{text}</dd>
+                  <h3 className="font-bold text-action">{title}</h3>
+                  <ul className="mt-4 grid gap-6">
+                    {items.map(([icon, name, text]) => (
+                      <li key={name} className="flex gap-3">
+                        <Icon name={icon} className="mt-0.5 size-6 shrink-0 text-action" />
+                        <div>
+                          <h4 className="font-bold">{name}</h4>
+                          <p className="mt-1 leading-7 text-muted">{text}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               ))}
-            </dl>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="pager" className="bg-green-800 text-white">
+          <div className="mx-auto grid max-w-5xl items-center gap-6 px-4 py-12 md:grid-cols-2">
+            <div className="md:order-last">
+              <PagerDisc number={35} state="ringing" />
+            </div>
+            <div>
+              <h2 id="pager" className="text-3xl leading-snug font-bold text-balance">
+                جوال العميل هو البيجر
+              </h2>
+              <p className="mt-3 max-w-md text-lg leading-8">
+                يصوّر رمزاً بعد الطلب، ولما تضغط «جاهز» ينبّهه جواله. ما تشتري أجهزة، وما يحمّل العميل تطبيقاً.
+              </p>
+              <p className="mt-3 max-w-md leading-7">أندرويد يهتز ويوصله إشعار. وفي الآيفون يرن والصفحة مفتوحة.</p>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="attendance" className="mx-auto grid max-w-5xl items-center gap-8 px-4 py-12 md:grid-cols-2">
+          <Image src={attend} alt="شاشة الموظف: زر طالع مؤقتاً وزر سجّل انصرافي، ببيانات تجريبية" unoptimized className="order-last mx-auto h-auto w-64 rounded-2xl border border-line md:order-first" />
+          <div>
+            <h2 id="attendance" className="text-3xl leading-snug font-bold text-balance">
+              حضور موظفيك من جوالاتهم
+            </h2>
+            <p className="mt-3 max-w-md text-lg leading-8 text-muted">
+              الموظف يسجّل حضوره بضغطة، وما تنقبل إلا داخل نطاق الفرع اللي تحدده من قوقل ماب.
+            </p>
+            <p className="mt-3 max-w-md text-lg leading-8 text-muted">يطلع لك التأخير والغياب وساعات كل شهر، ومتى طلع خلال الدوام ومتى رجع.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="steps" className="border-y border-line bg-white">
+          <div className="mx-auto max-w-5xl px-4 py-12">
+            <h2 id="steps" className="text-2xl font-bold">
+              كيف تبدأ؟
+            </h2>
+            <ol className="mt-6 grid gap-6 md:grid-cols-3">
+              {STEPS.map(([title, text], i) => (
+                <li key={title} className="flex gap-3">
+                  <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-action font-bold text-white">
+                    {i + 1}
+                  </span>
+                  <div>
+                    <h3 className="font-bold">{title}</h3>
+                    <p className="mt-1 leading-7 text-muted">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
@@ -121,8 +210,8 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             ))}
           </dl>
           <div className="mt-10 grid gap-3 sm:grid-cols-2">
-            <Link href={signup} className={primary}>
-              ابدأ تجربتك المجانية
+            <Link href={start.href} className={primary}>
+              {start.name}
             </Link>
             <a
               href={contact}

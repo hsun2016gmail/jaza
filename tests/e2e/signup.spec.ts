@@ -47,7 +47,12 @@ test("من صفحة التعريف إلى أول فرع بدون تدخل أحد
     expect(await fits(page)).toBe(true);
   }
   await page.goto("/");
-  await expect(page).toHaveURL("/home"); // المسجل يدخل على اللوحة مباشرة
+  // المسجّل يشوف التعريف، وزره يفتح لوحته
+  await expect(page.getByRole("heading", { name: "وش يسوي لك؟" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "ابدأ تجربتك المجانية" })).toHaveCount(0);
+  expect(await fits(page)).toBe(true);
+  await page.getByRole("link", { name: "افتح لوحتك" }).first().click();
+  await expect(page).toHaveURL("/home");
 
   const admin = await (await browser.newContext()).newPage();
   await login(admin, "owner");
