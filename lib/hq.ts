@@ -1,3 +1,5 @@
+import type { Plan } from "./plans";
+
 export type Subscriber = {
   id: string;
   name: string;
@@ -20,6 +22,8 @@ export type Subscriber = {
   last_sale?: string | null;
   sales_7?: number;
   sales_30?: number;
+  /** ناقصة لين يتشغّل ملف الباقات */
+  plan?: Plan;
 };
 /** صلاحيات موظف الإدارة. قاعدة البيانات هي اللي تفرضها. */
 export const HQ_PERMISSIONS = {

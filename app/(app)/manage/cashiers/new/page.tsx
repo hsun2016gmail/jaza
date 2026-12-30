@@ -20,7 +20,7 @@ export default async function NewCashier() {
         autoComplete="new-password"
         hint="8 أحرف أو أكثر. أعطها للموظف مع البريد."
       />
-      {me.permissions && <Permissions hidden={hidden} attendance={branches.some((b) => b.lat !== undefined)} value={JOBS[0].permissions} />}
+      {me.permissions && <Permissions org={me.org} hidden={hidden} attendance={branches.some((b) => b.lat !== undefined)} value={JOBS[0].permissions} />}
     </ActionForm>
   );
 }

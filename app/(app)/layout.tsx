@@ -3,6 +3,7 @@ import Link from "next/link";
 import { wordsOf } from "@/lib/activity";
 import { isPlatformAdmin, requireMe } from "@/lib/auth";
 import { addDays, businessDay, formatDay } from "@/lib/day";
+import { hasFeature } from "@/lib/plans";
 import { can, jobOf, PERMISSIONS, type Permission } from "@/lib/permissions";
 import { sellingStopped, STOPPED } from "@/lib/subscription";
 import { SUPPORT_WHATSAPP } from "@/lib/contact";
@@ -64,7 +65,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Menu {...menu} />
           </div>
         ) : (
-          <Nav allowed={(Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me, p) && (p !== "prep" || me.org.prep_on))} attend={me.branch.lat != null || !me.permissions?.length} />
+          <Nav allowed={(Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me, p) && (p !== "prep" || me.org.prep_on) && (p !== "stock" || hasFeature(me.org, "stock")))} attend={!me.permissions?.length || (me.branch.lat != null && hasFeature(me.org, "attendance"))} />
         )}
         <div className="mt-auto hidden gap-2 p-5 lg:flex">
           {!owner && help}
@@ -92,7 +93,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           me.org.trial_last_day &&
           (!me.org.subscribed || addDays(businessDay(new Date(), me.org.timezone, me.org.day_start_hour), 7) >= me.org.trial_last_day) && (
             <p role="status" className="border-b border-line bg-white px-4 py-2 text-center text-sm print:hidden">
-              {me.org.subscribed ? "اشتراكك قارب ينتهي" : "تجربة مجانية"}، آخر يوم: {formatDay(me.org.trial_last_day)}
+              {me.org.subscribed ? "اشتراكك قارب ينتهي" : "تجربة مجانية"}، آخر يوم: {formatDay(me.org.trial_last_day)}.{" "}
+              <Link href="/#plans" className="font-medium text-action underline">
+                شوف الباقات
+              </Link>
             </p>
           )
         )}

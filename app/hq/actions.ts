@@ -6,6 +6,7 @@ import { requireHq, requireUserId } from "@/lib/auth";
 import { alertLater } from "@/lib/push";
 import { isDay } from "@/lib/day";
 import { formatPrice, latinDigits, parsePrice } from "@/lib/money";
+import { isPlan } from "@/lib/plans";
 import { addPeriod, HQ_PERMISSIONS, parseCode, PRIORITIES, startOf, type HqPermission } from "@/lib/hq";
 import { UUID } from "@/lib/shop";
 import { createClient } from "@/lib/supabase";
@@ -68,6 +69,13 @@ export async function saveSubscriber(id: string, _: FormState, form: FormData): 
       return { error: "ما انحفظ. تأكد من الإنترنت وحاول مرة ثانية" };
     }
   }
+  if (form.has("plan")) {
+    const { error } = await db.rpc("set_plan", { p_org_id: id, p_plan: text(form, "plan") });
+    if (error) {
+      console.error("set_plan failed", error.code, error.message);
+      return { error: "ما تغيّرت الباقة. حاول مرة ثانية" };
+    }
+  }
   if (form.has("marketer")) {
     const { error } = await db.rpc("set_referral", { p_org_id: id, p_marketer_id: text(form, "marketer") || null });
     if (error) {
@@ -101,6 +109,8 @@ export async function addPayment(id: string, _: FormState, form: FormData): Prom
   if (!amount) return { error: "اكتب المبلغ بشكل صحيح، مثل 99" };
   const months = Number(text(form, "months"));
   if (![1, 3, 6, 12].includes(months)) return { error: "اختر مدة الاشتراك" };
+  const plan = text(form, "plan"); // ناقصة قبل ملف الباقات
+  if (plan && !isPlan(plan)) return { error: "اختر الباقة" };
   const day = text(form, "paid_on");
   const s = (await getHq()).subscribers.find((x) => x.id === id);
   if (!s) return { error: "هذا المشترك غير موجود" };
@@ -109,7 +119,7 @@ export async function addPayment(id: string, _: FormState, form: FormData): Prom
   if (note.length > 200) return { error: "الملاحظة طويلة، اختصرها إلى 200 حرف" };
   const request = text(form, "request");
   if (!UUID.test(request)) return { error: "حدّث الصفحة وحاول مرة ثانية" };
-  const { error } = await (await createClient()).rpc("record_payment", {
+  const { error } = await (await createClient()).rpc(plan ? "pay_plan" : "record_payment", {
     p_org_id: id,
     p_amount: amount,
     p_paid_on: day,
@@ -117,6 +127,7 @@ export async function addPayment(id: string, _: FormState, form: FormData): Prom
     p_until: addPeriod(startOf(s), months),
     p_note: note,
     p_request_id: request,
+    ...(plan && { p_plan: plan }),
   });
   if (error) {
     console.error("record_payment failed", error.code, error.message);

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { wordsOf } from "@/lib/activity";
 import { isPlatformAdmin, requireOwner } from "@/lib/auth";
+import { hasFeature, type Feature } from "@/lib/plans";
 import { dashboard, topItems } from "@/lib/dashboard";
 import { addDays, businessDay, formatDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
@@ -53,13 +54,14 @@ export default async function HomePage() {
   ];
   const next = steps.find((s) => !s.done);
 
+  const has = (f: Feature) => hasFeature(me.org, f);
   const unused = [
-    words.orders && me.org.prep_on === false && { name: "شاشة التحضير", text: "الطلب يظهر للباريستا أول ما يسجله الكاشير", href: "/prep" },
+    words.orders && has("prep") && me.org.prep_on === false && { name: "شاشة التحضير", text: "الطلب يظهر للباريستا أول ما يسجله الكاشير", href: "/prep" },
     me.org.pager_on === false && me.org.prep_on && { name: "بيجر العملاء", text: "جوال العميل ينبّهه لما يجهز طلبه", href: "/prep/pager" },
     me.org.menu_on === false && { name: "المنيو الرقمي", text: "باركود يفتح قائمتك بالصور والأسعار في جوال العميل", href: "/manage/menu" },
-    stock?.length === 0 && { name: "المخزون", text: "كل بيعة تنقص مكوناتها، وننبهك قبل ما يخلص الصنف", href: "/stock" },
+    has("stock") && stock?.length === 0 && { name: "المخزون", text: "كل بيعة تنقص مكوناتها، وننبهك قبل ما يخلص الصنف", href: "/stock" },
     me.org.logo_id === null && { name: "شعارك وبيانات المحل", text: "الشعار والسجل التجاري وأرقام التواصل على كل إيصال", href: "/manage/shop" },
-    me.org.loyalty_every === 0 && { name: "نظام الولاء", text: "ختم مع كل عملية، ومكافأة ترجّع العميل لك", href: "/manage/loyalty" },
+    has("loyalty") && me.org.loyalty_every === 0 && { name: "نظام الولاء", text: "ختم مع كل عملية، ومكافأة ترجّع العميل لك", href: "/manage/loyalty" },
     me.org.cashier_max_discount === 0 && {
       name: "خصم الكاشير",
       text: "حدد أقصى نسبة يخصمها الكاشير بنفسه",

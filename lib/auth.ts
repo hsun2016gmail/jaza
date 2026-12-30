@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { HqMe, HqPermission } from "./hq";
+import type { Plan } from "./plans";
 import type { Shop } from "./shop";
 import { can, homeOf, type Permission } from "./permissions";
 import { createClient } from "./supabase";
@@ -20,6 +21,8 @@ type Person = {
     suspended?: boolean;
     /** دفع اشتراكاً. ناقصة لين يتشغّل ملف JAZA HQ */
     subscribed?: boolean;
+    /** ناقصة لين يتشغّل ملف الباقات */
+    plan?: Plan;
     /** الثلاثة غير موجودة لين يتشغّل ملف أنشطة الخدمات */
     activity?: string;
     sell_without_worker?: boolean;

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ACTIVITIES, isActivity } from "@/lib/activity";
 import { requireHq } from "@/lib/auth";
 import { formatPrice } from "@/lib/money";
+import { PLANS } from "@/lib/plans";
 import { statusText } from "@/lib/hq";
 import { whatsappLink } from "@/lib/whatsapp";
 import { ActiveBox, Field, Select, TextArea } from "@/app/(app)/manage/_ui/fields";
@@ -50,6 +51,12 @@ export default async function EditSubscriber({ params }: PageProps<"/hq/subscrib
           <>
             <dt className="text-muted">الحالة</dt>
             <dd>{statusText(s)}</dd>
+            {s.plan && (
+              <>
+                <dt className="text-muted">الباقة</dt>
+                <dd>{PLANS[s.plan].name}</dd>
+              </>
+            )}
             <dt className="text-muted">النشاط</dt>
             <dd>{isActivity(s.activity) ? ACTIVITIES[s.activity].name : "أخرى"}</dd>
             <dt className="text-muted">آخر بيع</dt>
@@ -80,6 +87,15 @@ export default async function EditSubscriber({ params }: PageProps<"/hq/subscrib
         defaultValue={s.trial_last_day ?? ""}
         hint="غيّر التاريخ للتمديد. امسحه لو تبغاه بدون مدة."
       />
+      {s.plan && (
+        <Select
+          label="الباقة"
+          name="plan"
+          defaultValue={s.plan}
+          options={Object.entries(PLANS).map(([id, p]) => [id, p.name] as const)}
+          hint="التجربة على باقة الأعمال. النزول إلى الأساسية يوقف عنده التحضير والبيجر والولاء والمخزون، وبياناتها تبقى."
+        />
+      )}
       </>}
       {me.owner && s.owner_id && (
         <Field

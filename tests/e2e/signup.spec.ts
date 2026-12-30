@@ -7,6 +7,9 @@ test("من صفحة التعريف إلى أول فرع بدون تدخل أحد
   const email = `${id}@example.com`;
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("كاشير محلك من جوالك");
+  const plans = page.getByRole("region", { name: "الباقات والأسعار" });
+  for (const price of ["99", "149", "199"]) await expect(plans.getByText(price, { exact: true })).toBeVisible();
+  await expect(plans.getByText(/^أو 990\sر\.س للسنة$/)).toBeVisible();
   expect(await fits(page)).toBe(true);
   const contact = page.getByRole("link", { name: "اسألنا بالواتساب" });
   await expect(contact).toHaveAttribute("href", /^https:\/\/wa\.me\/9665\d{8}\?text=/);

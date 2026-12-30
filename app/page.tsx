@@ -5,6 +5,8 @@ import { isSignedIn } from "@/lib/auth";
 import { parseCode } from "@/lib/hq";
 import { SUPPORT_WHATSAPP } from "@/lib/contact";
 import { whatsappLink } from "@/lib/whatsapp";
+import { formatPrice } from "@/lib/money";
+import { PLANS, planPrice, type Plan } from "@/lib/plans";
 import { Icon, type IconName } from "./(app)/icons";
 import attend from "./_landing/attend.webp";
 import report from "./_landing/report.webp";
@@ -173,6 +175,49 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
               الموظف يسجّل حضوره بضغطة، وما تنقبل إلا داخل نطاق الفرع اللي تحدده من قوقل ماب.
             </p>
             <p className="mt-3 max-w-md text-lg leading-8 text-muted">يطلع لك التأخير والغياب وساعات كل شهر، ومتى طلع خلال الدوام ومتى رجع.</p>
+          </div>
+        </section>
+
+        <section id="plans" aria-labelledby="plans-title" className="border-t border-line">
+          <div className="mx-auto max-w-5xl px-4 py-12">
+            <h2 id="plans-title" className="text-2xl font-bold">
+              الباقات والأسعار
+            </h2>
+            <p className="mt-2 max-w-xl leading-7 text-muted">
+              السعر شهري لكل فرع، وإذا دفعت سنة تاخذ شهرين مجاناً. والتجربة 14 يوماً فيها كل المميزات.
+            </p>
+            <ul className="mt-6 grid gap-4 md:grid-cols-3">
+              {(Object.keys(PLANS) as Plan[]).map((id) => {
+                const { name, price, about, features } = PLANS[id];
+                return (
+                  <li key={id} className="flex flex-col rounded-2xl border border-line bg-white p-5">
+                    <h3 className="text-lg font-bold">{name}</h3>
+                    <p className="mt-1 leading-7 text-muted md:min-h-14">{about}</p>
+                    <p className="mt-3">
+                      <strong className="text-4xl">{price / 100}</strong> ريال شهرياً للفرع
+                    </p>
+                    <p className="mt-1 text-sm text-muted">أو {formatPrice(planPrice(id, 1, 12))} للسنة</p>
+                    <ul className="mt-4 mb-5 grid gap-2">
+                      {features.map((f) => (
+                        <li key={f} className="flex gap-2 leading-7">
+                          <Icon name="check" className="mt-1 size-5 shrink-0 text-action" />
+                          {f}
+                        </li>
+                      ))}
+                    </ul>
+                    <a
+                      href={whatsappLink(`السلام عليكم، أبغى أشترك في باقة ${name} من كاشير جازة`, SUPPORT_WHATSAPP)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`اشترك بالواتساب في باقة ${name}`}
+                      className="mt-auto grid min-h-12 place-items-center rounded-xl border border-action px-4 font-bold text-action"
+                    >
+                      اشترك بالواتساب
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </section>
 

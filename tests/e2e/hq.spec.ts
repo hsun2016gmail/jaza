@@ -63,15 +63,34 @@ test("HQ: مشكلة ودفعة وموظف دعم بصلاحيته، والسج�
   await page.getByRole("button", { name: "حفظ" }).click();
   await expect(page.getByText("اكتب المبلغ بشكل صحيح")).toBeVisible();
   await page.getByLabel("المبلغ بالريال").fill("٩٩");
+  await page.getByLabel("الباقة").selectOption("basic");
+  await page.getByLabel("مدة الاشتراك").selectOption({ label: "سنة" });
+  await expect(page.getByText("السعر حسب الباقة")).toContainText(/990\sر\.س/);
   await page.getByLabel("مدة الاشتراك").selectOption({ label: "3 شهور" });
+  await expect(page.getByText("السعر حسب الباقة")).toContainText(/297\sر\.س/);
+  expect(await fits(page)).toBe(true);
   await page.getByRole("button", { name: "حفظ" }).click();
   const payments = page.getByRole("region", { name: "دفعات الاشتراك" });
   await expect(payments).toContainText("99 ر.س");
   await expect(page.getByText(/^مشترك حتى/)).toBeVisible();
+  await expect(page.getByLabel("الباقة")).toHaveValue("basic");
   expect(await fits(page)).toBe(true);
   await page.getByLabel("ملاحظات خاصة لك").fill("يفضّل العصر");
   await page.getByRole("button", { name: "حفظ" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: shop })).toContainText("مشترك حتى");
+  // باقته الأساسية: المقفل يعرض الترقية، والباقي مفتوح
+  for (const [path, title] of [["/stock", "المخزون في باقة المتقدمة"], ["/prep", "شاشة التحضير والبيجر في باقة المتقدمة"], ["/manage/loyalty", "نظام الولاء في باقة المتقدمة"], ["/manage/attendance", "البصمة والحضور في باقة الأعمال"]]) {
+    await s.goto(path);
+    await expect(s.getByRole("heading", { name: title })).toBeVisible();
+    expect(await fits(s)).toBe(true);
+  }
+  await expect(s.getByRole("link", { name: "رقّ باقتك بالواتساب" })).toHaveAttribute("href", /^https:\/\/wa\.me\/966\d+\?text=/);
+  await s.goto("/manage/menu");
+  await expect(s.getByRole("heading", { level: 1 })).not.toContainText("باقة");
+  await s.goto("/manage/cashiers/new");
+  await expect(s.getByRole("button", { name: "كاشير بيع فقط" })).toBeVisible();
+  await expect(s.getByRole("button", { name: "حضور فقط" })).toHaveCount(0);
+  await expect(s.getByLabel("إعطاء خصم")).toBeDisabled();
   await s.goto("/home");
   await expect(s.getByText("آخر يوم:")).toHaveCount(0); // ما عاد في التجربة
 

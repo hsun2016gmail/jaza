@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { before, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { JOBS } from "../../lib/permissions.ts";
 
 const db = new PGlite();
 const U = {}; // المستخدمون
@@ -1588,4 +1589,85 @@ test("الحضور: داخل نطاق الفرع فقط، والوقت من ال
   await attend(U.cashier1, true);
   assert.ok((await mine(U.cashier1)).in);
   await as(U.owner, "update branches set lat = null, lng = null where id = $1", [X.b1]);
+});
+
+test("الباقات: كل ميزة خارج الباقة تنرفض، والنزول يوقفها ويبقي بياناتها، والمشترك ما يغيّر باقته", async () => {
+  // اختبار سابق أعاد ملف المخزون، فنعيد هذا بعده مثل README. ومرتين لأنه آمن
+  const file = read("../../supabase/migrations/20270111000000_plans.sql");
+  await db.exec(file);
+  await db.exec(file);
+  const [boss, worker, stranger] = await Promise.all(["plan-owner", "plan-worker", "plan-extra"].map(async (n) => (await admin("insert into auth.users (email) values ($1) returning id", [`${n}@example.com`]))[0].id));
+  const [{ id: org }] = await admin("select private.setup_organization('plan-owner@example.com', 'باقات', 'المالك', array['فرع']) id");
+  const [{ id: branch }] = await admin("select id from branches where org_id = $1", [org]);
+  await admin("insert into profiles (user_id, org_id, role, branch_id, name) values ($1, $2, 'cashier', $3, 'سعد')", [worker, org, branch]);
+  const hq = (await admin("insert into auth.users (email) values ('plan-hq@example.com') returning id"))[0].id;
+  await admin("insert into private.hq_members (user_id, email, name, permissions) values ($1, 'plan-hq@example.com', 'مالية', '{billing}')", [hq]);
+  const plan = (p, u = hq) => as(u, "select set_plan($1, $2)", [org, p]);
+  const now = async () => (await as(boss, "select * from organizations"))[0];
+  const needs = /plan_required/;
+  assert.equal((await now()).plan, "business"); // الموجود والتجربة على كل المميزات
+
+  // الأعمال: كل شي مفتوح
+  await as(boss, "update organizations set prep_on = true, pager_on = true, loyalty_every = 5, loyalty_value = 1000");
+  const [{ id: beans }] = await as(boss, "insert into stock_items (org_id, name, unit) values ($1, 'بن', 'g') returning id", [org]);
+  const service = (await admin("insert into services (org_id, name, price) values ($1, 'قهوة', 1000) returning id", [org]))[0].id;
+  const recipe = () => as(boss, "select set_recipe($1, $2)", [service, JSON.stringify([{ choice: "", item_id: beans, qty: 18 }])]);
+  const move = () => as(boss, "select move_stock($1, $2, 'receive', 100, '', $3)", [branch, beans, randomUUID()]);
+  const buy = () => as(boss, "select * from create_sale($1, null, 'cash', $2, 1000, $3)", [branch, JSON.stringify([{ service_id: service, qty: 1 }]), randomUUID()]);
+  const left = async () => Number((await as(boss, "select qty from stock_levels"))[0].qty);
+  const shift = () => as(boss, "select set_shift($1, '09:00', '17:00', '{}')", [worker]);
+  const access = (list) => as(boss, "update profiles set permissions = $1 where user_id = $2", [list, worker]);
+  const attend = (go) => as(worker, "select attend($1, 24.7, 46.7, 10) r", [go]);
+  await as(boss, "update organizations set sell_without_worker = true");
+  await as(boss, "update branches set lat = 24.7, lng = 46.7");
+  await recipe();
+  await move();
+  const [first] = await buy();
+  assert.equal(await left(), 82);
+  await shift();
+  await access(["sell", "void"]); // صلاحيات خاصة
+  await attend(true);
+
+  // المتقدمة: بدون حضور ولا صلاحيات خاصة، والباقي يشتغل
+  await plan("advanced");
+  assert.deepEqual([(await now()).prep_on, (await now()).loyalty_every], [true, 5]);
+  await move();
+  await assert.rejects(shift(), needs);
+  await attend(false); // اللي داخل يقدر يطلع
+  await assert.rejects(attend(true), needs);
+  await as(boss, "update profiles set name = 'سعد الجديد', permissions = '{void,sell}' where user_id = $1", [worker]); // نفسها، فما ترفض
+  await assert.rejects(access(["sell", "report"]), needs);
+  for (const { permissions } of JOBS) await access(permissions); // الأدوار الجاهزة مثل قائمة التطبيق
+  await assert.rejects(admin("insert into profiles (user_id, org_id, role, branch_id, name, permissions) values ($1, $2, 'cashier', $3, 'س', '{sell,stock}')", [stranger, org, branch]), needs);
+
+  // الأساسية: المفاتيح تقفل، والبيع يستمر وما ينقص المخزون
+  const before = await left();
+  await plan("basic");
+  let o = await now();
+  assert.deepEqual([o.prep_on, o.pager_on, o.loyalty_every, o.loyalty_points_per], [false, false, 0, 0]);
+  await buy();
+  assert.equal(await left(), before);
+  await as(boss, "select * from void_sale($1, 'خطأ في الطلب')", [first.id]); // الإلغاء يرجّع اللي نقص
+  assert.equal(await left(), before + 18);
+  for (const f of [recipe, move, () => as(boss, "insert into stock_items (org_id, name, unit) values ($1, 'سكر', 'g')", [org]), () => as(boss, "update organizations set prep_on = true"), () => as(boss, "update organizations set loyalty_every = 5"), () => as(boss, "update organizations set loyalty_points_per = 100")])
+    await assert.rejects(f(), needs);
+  await as(boss, "update organizations set name = 'اسم جديد'");
+  assert.equal((await as(boss, "select * from service_recipes")).length, 1); // المكونات محفوظة
+
+  // المشترك ما يغيّر باقته، والتغيير لصاحب صلاحية الاشتراكات
+  await assert.rejects(as(boss, "update organizations set plan = 'business'"), denied);
+  await assert.rejects(plan("business", boss), /not_allowed/);
+  await assert.rejects(as(boss, "select hq_plans()"), /not_allowed/);
+  await assert.rejects(as(null, "select hq_plans()", [], "anon"), denied);
+  await assert.rejects(plan("gold"), /invalid_plan/);
+
+  // الدفعة تحدد الباقة، ومن غيرها تبقى
+  const pay = (p, key = randomUUID()) => as(hq, "select pay_plan($1, 14900, '2027-01-01', 1, '2030-01-01', '', $2, $3)", [org, key, p]);
+  await pay("advanced");
+  assert.equal((await now()).plan, "advanced");
+  await as(hq, "select record_payment($1, 14900, '2027-01-01', 1, '2030-01-01', '', $2)", [org, randomUUID()]);
+  assert.equal((await as(hq, "select hq_plans() d"))[0].d[org], "advanced");
+  await as(boss, "update organizations set prep_on = true");
+  await move();
+  assert.equal((await admin("select count(*)::int n from private.hq_log where action like 'غيّر الباقة%' and subject in ('باقات', 'اسم جديد')"))[0].n, 3);
 });
