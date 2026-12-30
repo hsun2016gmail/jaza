@@ -40,9 +40,30 @@ test("بدون إنترنت تظهر صفحة عربية، ويرجع النظا
       for (const r of await (await caches.open(name)).keys()) urls.push(new URL(r.url).pathname);
     return urls;
   });
-  expect(saved).toEqual(["/offline.html"]);
+  expect(saved.sort()).toEqual(["/icon-192.png", "/offline.html", "/open.html"]);
 
   await context.setOffline(false);
   await page.getByRole("button", { name: "حاول مرة ثانية" }).click();
   await expect(page.getByRole("heading", { name: "التقرير اليومي" })).toBeVisible();
+});
+
+test("فتح التطبيق: شاشة جازة تظهر فوراً من الجوال، ثم اللوحة", async ({ page, context }) => {
+  await login(page, "owner");
+  await expect(page).toHaveURL("/home");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller)
+      await new Promise((done) => navigator.serviceWorker.addEventListener("controllerchange", done, { once: true }));
+  });
+  const app = await context.newPage(); // مثل الضغط على الأيقونة
+  const first = await app.goto("/home", { waitUntil: "commit" });
+  expect(first!.fromServiceWorker()).toBe(true); // من الجوال، بدون انتظار الخادم
+  await expect(app).toHaveURL("/home?open");
+  await expect(app.getByRole("banner")).toBeVisible();
+
+  // بدون نت: تطلع صفحة الانقطاع، وما تعلّق شاشة الفتح
+  await context.setOffline(true);
+  const offline = await context.newPage();
+  await offline.goto("/home", { waitUntil: "commit" });
+  await expect(offline.getByRole("heading", { name: "ما فيه إنترنت" })).toBeVisible();
 });
