@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { clock, daysOf, duration, problemText, totalsOf } from "../../lib/attendance.ts";
-import { mapsUrl, parsePlace, pinInPage } from "../../lib/place.ts";
+import { mapsUrl, parsePlace, pinInEmbed, placeId } from "../../lib/place.ts";
 
 test("موقع قوقل ماب: الدبوس قبل وسط الشاشة، والروابط الغريبة مرفوضة", () => {
   const at = { lat: 24.7136, lng: 46.6753 };
@@ -16,8 +16,14 @@ test("موقع قوقل ماب: الدبوس قبل وسط الشاشة، وال
   assert.equal(mapsUrl("/maps/place/x", "https://www.google.com/").hostname, "www.google.com");
   for (const t of ["https://evil.com/maps", "https://google.com.evil.com/", "https://maps.app.goo.gl@evil.com/", "http://169.254.169.254/", "https://google.com:8080/", "نص"]) assert.equal(mapsUrl(t), null, t);
   assert.equal(mapsUrl("https://evil.com", "https://www.google.com/"), null);
-  assert.deepEqual(pinInPage(`x staticmap?center=39.9%2C-82.9&markers=24.7136%2C46.6753&z`), at);
-  assert.equal(pinInPage("staticmap?center=39.9%2C-82.9"), null);
+  // رابط تطبيق الآيفون: رمز المكان فقط
+  const id = "0x3e5f43348a67e24b:0xff45e502e1ceb7e2";
+  const phone = `https://maps.google.com?ftid=${id}&entry=gps`;
+  assert.deepEqual([parsePlace(phone), placeId(phone), placeId(phone.replaceAll(":0x", "%3A0x"))], [null, id, id]);
+  assert.equal(parsePlace(`https://www.google.com/maps/place/X/@24.9,46.1,17z/data=!4m2!3m1!1s${id}`), null); // وسط الشاشة مو الدبوس
+  const page = `["0x1:0x2","ثاني",[1.5,2.5]],["${id}","برج \\"خليفة\\" - دبي",[25.197197,55.274376],"1"]`;
+  assert.deepEqual(pinInEmbed(page, id), { lat: 25.197197, lng: 55.274376 });
+  assert.equal(pinInEmbed(page, "0x9:0x9"), null);
 });
 
 test("الحضور: الغياب والتأخير والساعات", () => {

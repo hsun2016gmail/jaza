@@ -6,7 +6,7 @@ import { mapFrame, mapLink, parsePlace, type Place } from "@/lib/place";
 import { Field, Select } from "../../_ui/fields";
 import { lookupPlace } from "../actions";
 
-const NOT_FOUND = "ما لقينا الموقع في هذا الرابط. في قوقل ماب اضغط مطوّلاً على مكان الفرع لين يطلع دبوس، وانسخ الرقمين والصقهما هنا.";
+const NOT_FOUND = "ما لقينا الموقع في هذا الرابط. اضغط «أنا في الفرع الآن» وأنت عند الباب، أو انسخ رابط الفرع من جديد.";
 
 /** موقع الفرع: رابط من قوقل ماب، أو موقع الجوال الآن. الخريطة للتأكد قبل الحفظ. */
 export function LocationField({ value, radius }: { value: Place | null; radius: number }) {
@@ -83,7 +83,7 @@ export function LocationField({ value, radius }: { value: Place | null; radius: 
       </p>
       {place && (
         <>
-          <iframe title="موقع الفرع على الخريطة" src={mapFrame(place)} loading="lazy" referrerPolicy="no-referrer" className="h-56 w-full rounded-xl border border-line" />
+          <iframe title="موقع الفرع على الخريطة" src={mapFrame(place)} className="h-56 w-full rounded-xl border border-line" />
           <p className="text-sm leading-6 text-muted">تأكد أن الدبوس على باب الفرع، ثم اضغط حفظ.</p>
           <div className="flex flex-wrap gap-x-4">
             <a href={mapLink(place)} target="_blank" rel="noopener noreferrer" className="inline-grid min-h-11 place-items-center font-medium text-action underline">

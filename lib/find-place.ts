@@ -1,21 +1,26 @@
 import "server-only";
-import { mapsUrl, parsePlace, pinInPage, type Place } from "./place";
+import { embedOf, mapsUrl, parsePlace, pinInEmbed, placeId, type Place } from "./place.ts";
 
-/** يفتح رابط قوقل ماب القصير لين يوصل للموقع. كل تحويلة لازم تبقى داخل قوقل. */
+/** موقع المكان من رابط قوقل ماب. يفتح الرابط القصير لين يوصل للإحداثيات أو رمز المكان، وكل تحويلة لازم تبقى داخل قوقل. */
 export async function findPlace(text: string): Promise<Place | null> {
   const direct = parsePlace(text);
   if (direct) return direct;
+  const options = { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "accept-language": "ar", "user-agent": "Mozilla/5.0" } } as const;
   let url = mapsUrl(text);
-  const signal = AbortSignal.timeout(8000);
   try {
     for (let hop = 0; url && hop < 6; hop++) {
-      const r = await fetch(url, { redirect: "manual", signal, headers: { "accept-language": "ar", "user-agent": "Mozilla/5.0" } });
-      const next = r.headers.get("location");
-      if (!next) return r.ok ? pinInPage(await r.text()) : null;
-      url = mapsUrl(next, url.href);
-      const found = url && parsePlace(url.href);
+      const found = parsePlace(url.href);
       if (found) return found;
+      const id = placeId(url.href);
+      if (id) {
+        const page = await fetch(embedOf(id), options);
+        return page.ok ? pinInEmbed(await page.text(), id) : null;
+      }
+      const next = (await fetch(url, options)).headers.get("location");
+      url = next ? mapsUrl(next, url.href) : null;
     }
-  } catch {}
+  } catch (e) {
+    console.error("maps link", (e as Error).message);
+  }
   return null;
 }

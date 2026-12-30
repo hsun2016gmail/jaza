@@ -7,7 +7,7 @@ const SEP = String.raw`\s*(?:,|،)[\s+]*`;
 const PIN = new RegExp(`!3d${N}!4d${N}`, "g");
 const QUERY = new RegExp(`[?&](?:q|query|ll|destination|daddr|markers)=(?:loc:)?${N}${SEP}${N}`);
 const PATH = new RegExp(`/(?:search|place|dir/)/?${N}${SEP}${N}`);
-/** وسط الشاشة، مو الدبوس: آخر خيار */
+/** وسط الشاشة، مو الدبوس: آخر خيار، وما نعتمده إذا الرابط فيه رمز المكان */
 const VIEW = new RegExp(`@${N},${N}`);
 const PAIR = new RegExp(`^\\(?${N}${SEP}${N}\\)?$`);
 
@@ -22,12 +22,20 @@ export function parsePlace(text: string): Place | null {
   try {
     t = decodeURIComponent(t);
   } catch {}
-  return valid([...t.matchAll(PIN)].at(-1)) ?? valid(t.match(PAIR)) ?? valid(t.match(QUERY)) ?? valid(t.match(PATH)) ?? valid(t.match(VIEW));
+  return valid([...t.matchAll(PIN)].at(-1)) ?? valid(t.match(PAIR)) ?? valid(t.match(QUERY)) ?? valid(t.match(PATH)) ?? (placeId(t) ? null : valid(t.match(VIEW)));
 }
 
-/** الدبوس من نص صفحة قوقل. وسط الخريطة فيها ما نعتمد عليه لأنه أحياناً موقع الخادم. */
-export function pinInPage(html: string): Place | null {
-  return valid([...html.matchAll(PIN)][0]) ?? valid(html.match(new RegExp(`markers=${N}(?:,|%2C)${N}`, "i")));
+/** رمز المكان في قوقل. تطبيق الجوال ينسخ رابطاً فيه الرمز فقط، بدون إحداثيات. */
+export function placeId(text: string): string | null {
+  return text.replace(/%3A/gi, ":").match(/0x[0-9a-f]{1,16}:0x[0-9a-f]{1,16}/i)?.[0].toLowerCase() ?? null;
+}
+
+/** صفحة الخريطة المضمّنة للمكان، وفيها موقعه */
+export const embedOf = (id: string) => `https://www.google.com/maps/embed?pb=!1m3!3m2!1m1!1s${id}`;
+
+/** الموقع المكتوب بعد رمز المكان نفسه، فما ناخذ رقماً لمكان ثاني. */
+export function pinInEmbed(html: string, id: string): Place | null {
+  return valid(html.match(new RegExp(`"${id}","(?:[^"\\\\]|\\\\.)*",\\[${N},${N}\\]`, "i")));
 }
 
 const HOSTS = /^(?:maps\.app\.goo\.gl|goo\.gl|consent\.google\.com|(?:www\.|maps\.)?google\.com(?:\.sa)?)$/;
@@ -46,4 +54,5 @@ export function mapsUrl(text: string, base?: string): URL | null {
 }
 
 export const mapLink = ({ lat, lng }: Place) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-export const mapFrame = ({ lat, lng }: Place) => `https://maps.google.com/maps?q=${lat},${lng}&z=17&hl=ar&output=embed`;
+/** العنوان المباشر، لأن ‎output=embed يمر بتحويلة عليها منع العرض داخل المواقع */
+export const mapFrame = ({ lat, lng }: Place) => `https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1s${lat},${lng}!6i17!3m1!1sar`;

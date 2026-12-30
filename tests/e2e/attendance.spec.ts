@@ -23,7 +23,7 @@ test("الحضور: موقع الفرع من قوقل ماب، والموظف ي
   await expect(page.getByText("ما لقينا الموقع في هذا الرابط")).toBeVisible();
   await link.fill("https://www.google.com/maps/place/X/@24.9,46.1,17z/data=!3d24.7136!4d46.6753");
   await page.getByRole("button", { name: "اعرضه على الخريطة" }).click();
-  await expect(page.getByTitle("موقع الفرع على الخريطة")).toHaveAttribute("src", /q=24\.7136,46\.6753/);
+  await expect(page.getByTitle("موقع الفرع على الخريطة")).toHaveAttribute("src", /1s24\.7136,46\.6753!/);
   expect(await fits(page)).toBe(true);
   await page.getByLabel("المسافة المسموحة").selectOption("150");
   await page.getByRole("button", { name: "حفظ" }).click();
