@@ -39,7 +39,15 @@ test("البيجر: من البيع إلى جوال العميل، والموظ�
   await expect(customer).toHaveURL(/\/t\/[0-9a-f]{40}$/);
   await expect(customer.getByRole("heading", { name: "جاري التحضير" })).toBeVisible();
   await expect(customer.getByText("طلبك هو التالي")).toBeVisible();
+  // نسجّل أوامر الاهتزاز بدل جهاز حقيقي
+  await customer.evaluate(() => {
+    const w = window as unknown as { buzz: unknown[] };
+    w.buzz = [];
+    Object.defineProperty(navigator, "vibrate", { configurable: true, value: (p: unknown) => w.buzz.push(p) });
+  });
+  const buzz = () => customer.evaluate(() => (window as unknown as { buzz: unknown[] }).buzz);
   await customer.getByRole("button", { name: "نبّهني لما يجهز" }).click();
+  expect(await buzz()).toEqual([300]);
   await expect(customer.getByText("خلّ هذه الصفحة مفتوحة")).toBeVisible(); // رفض الإذن
   expect(await fits(customer)).toBe(true);
 
@@ -48,6 +56,14 @@ test("البيجر: من البيع إلى جوال العميل، والموظ�
   await expect(page.getByText("طلب 1: العميل ما فعّل الإشعارات. نادِ رقمه.")).toBeVisible();
   await expect(customer.getByRole("heading", { name: "طلبك جاهز" })).toBeVisible({ timeout: 12_000 });
   await expect(customer.getByText("ننتظرك عند الشباك")).toBeVisible();
+  await expect.poll(async () => (await buzz()).length, { timeout: 8_000 }).toBeGreaterThan(3); // يكرر لين يوقفه
+  expect(await fits(customer)).toBe(true);
+  await customer.getByRole("button", { name: "وصلت، أوقف التنبيه" }).click();
+  await expect(customer.getByRole("button", { name: "وصلت، أوقف التنبيه" })).toHaveCount(0);
+  const stopped = await buzz();
+  expect(stopped.at(-1)).toBe(0);
+  await customer.waitForTimeout(2_500);
+  expect(await buzz()).toEqual(stopped);
 
   // انقطاع نت العميل يظهر ويرجع لحاله
   const second = await sell();

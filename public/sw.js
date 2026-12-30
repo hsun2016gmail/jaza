@@ -34,7 +34,7 @@ self.addEventListener("push", (event) => {
   } catch {}
   const { title = "كاشير جازة", body = "عندك تنبيه جديد", url = "/hq", tag = "jaza", strong = false } = alert;
   event.waitUntil(
-    self.registration.showNotification(title, { body, tag, renotify: true, ...(strong && { requireInteraction: true, vibrate: [400, 150, 400, 150, 800] }), icon: "/icon-192.png", lang: "ar", dir: "rtl", data: { url } }),
+    self.registration.showNotification(title, { body, tag, renotify: true, ...(strong && { requireInteraction: true, vibrate: [500, 150, 500, 150, 500, 400, 500, 150, 500, 150, 500, 400, 500, 150, 500, 150, 1000] }), icon: "/icon-192.png", lang: "ar", dir: "rtl", data: { url } }),
   );
 });
 

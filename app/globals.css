@@ -48,3 +48,81 @@
     background: #fff;
   }
 }
+
+/* بيجر العميل: الأنوار تدور وهو ينتظر، والقرص يهتز لما يجهز الطلب */
+.pager-light {
+  fill: var(--color-brand);
+}
+.pager[data-state="waiting"] .pager-light {
+  opacity: 0.25;
+}
+.pager-wave {
+  position: absolute;
+  inset: 1rem;
+  border: 4px solid #fff;
+  border-radius: 999px;
+  opacity: 0;
+}
+/* الوميض أبطأ من 3 مرات في الثانية، لأن الأسرع يضر بعض الناس */
+.pager[data-state="ringing"] .pager-light {
+  animation: pager-flash 0.8s steps(2, jump-none) infinite !important;
+  animation-delay: 0s !important;
+}
+@keyframes pager-flash {
+  to {
+    fill: #fff;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pager[data-state="waiting"] .pager-light {
+    animation: pager-chase 2.4s linear infinite;
+  }
+  .pager[data-state="ringing"] .pager-disc {
+    animation: pager-shake 1.8s linear infinite;
+  }
+  .pager[data-state="ringing"] .pager-wave {
+    animation: pager-wave 1.8s ease-out infinite;
+  }
+  @keyframes pager-chase {
+    0% {
+      opacity: 1;
+    }
+    45%,
+    100% {
+      opacity: 0.25;
+    }
+  }
+  /* يهتز ثانية ثم يهدأ شوي، مع نبضة الجوال */
+  @keyframes pager-shake {
+    0%,
+    60%,
+    100% {
+      transform: none;
+    }
+    5%,
+    15%,
+    25%,
+    35%,
+    45%,
+    55% {
+      transform: translateX(-6px) rotate(-4deg);
+    }
+    10%,
+    20%,
+    30%,
+    40%,
+    50% {
+      transform: translateX(6px) rotate(4deg);
+    }
+  }
+  @keyframes pager-wave {
+    from {
+      transform: scale(0.95);
+      opacity: 0.8;
+    }
+    to {
+      transform: scale(1.35);
+      opacity: 0;
+    }
+  }
+}

@@ -6,8 +6,12 @@ import { aheadText, READY_TEXT, type PagerView } from "@/lib/pager";
 import { canPush, subscribePush } from "@/lib/push-client";
 import { ShopLogo } from "../../shop-logo";
 import { followOrder } from "./actions";
+import { PagerDisc } from "./disc";
 
 const EVERY = 5_000;
+/** نبضة البيجر كل 1.8 ثانية مع حركة القرص، وتوقف لحالها بعد دقيقة */
+const PULSE = 1_800;
+const RING_FOR = 60_000;
 type Props = { token: string; first: PagerView; api: { url: string; key: string }; pushKey: string | null };
 
 export function Tracker({ token, first, api: { url, key }, pushKey }: Props) {
@@ -15,6 +19,7 @@ export function Tracker({ token, first, api: { url, key }, pushKey }: Props) {
   const [offline, setOffline] = useState(false);
   /** off: ما فعّل، page: صوت والصفحة مفتوحة، push: إشعار حتى لو قفلها */
   const [alerts, setAlerts] = useState<"off" | "busy" | "page" | "push">("off");
+  const [ringing, setRinging] = useState(false);
   const audio = useRef<AudioContext | null>(null);
   const status = useRef(first.status);
 
@@ -30,10 +35,7 @@ export function Tracker({ token, first, api: { url, key }, pushKey }: Props) {
       const next: PagerView | null = await r.json();
       setOffline(false);
       if (!next) return;
-      if (next.status === "ready" && status.current !== "ready") {
-        beep(audio.current, [0, 1, 2, 3, 4].flatMap((i) => [[i * 0.9, 880], [i * 0.9 + 0.18, 1175], [i * 0.9 + 0.36, 1568]] as [number, number][]));
-        navigator.vibrate?.([400, 150, 400, 150, 800]); // الآيفون ما يدعم الاهتزاز من صفحة
-      }
+      if (next.status !== status.current) setRinging(next.status === "ready");
       status.current = next.status;
       setOrder(next);
     } catch {
@@ -62,6 +64,23 @@ export function Tracker({ token, first, api: { url, key }, pushKey }: Props) {
     };
   }, [load]);
 
+  // مثل جهاز البيجر: يهتز ويرن لين يوقفه العميل
+  useEffect(() => {
+    if (!ringing) return;
+    const pulse = () => {
+      beep(audio.current, [[0, 880], [0.2, 1175], [0.4, 1568], [0.6, 1175], [0.8, 1568]]);
+      navigator.vibrate?.([450, 100, 450]); // الآيفون ما يسمح للصفحات بالاهتزاز
+    };
+    pulse();
+    const timer = setInterval(pulse, PULSE);
+    const limit = setTimeout(() => setRinging(false), RING_FOR);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(limit);
+      navigator.vibrate?.(0);
+    };
+  }, [ringing]);
+
   // بعد التفعيل الشاشة ما تنطفي وهو ينتظر، إذا الجهاز يدعمها
   const awake = alerts !== "off" && order.status === "waiting";
   useEffect(() => {
@@ -89,6 +108,7 @@ export function Tracker({ token, first, api: { url, key }, pushKey }: Props) {
       audio.current ??= new AudioContext();
       void audio.current.resume();
       beep(audio.current);
+      navigator.vibrate?.(300); // يحس العميل أنه اشتغل
     } catch {}
     setAlerts("busy");
     let push = false;
@@ -108,8 +128,8 @@ export function Tracker({ token, first, api: { url, key }, pushKey }: Props) {
         {order.logo_id && <ShopLogo id={order.logo_id} className="mx-auto mb-3 size-20 rounded-2xl bg-white p-1" />}
         <p className="text-lg font-bold break-words">{order.name}</p>
         <p className={ready ? "" : "text-muted"}>{order.branch}</p>
-        <p className="mt-8 font-medium">رقم طلبك</p>
-        <p className="text-8xl leading-tight font-bold">{order.order_no}</p>
+        <p className="mt-5 font-medium">رقم طلبك</p>
+        <PagerDisc number={order.order_no} state={ringing ? "ringing" : order.status === "waiting" ? "waiting" : "still"} />
         <div role="status" className="mt-4">
           {ready && (
             <>
@@ -133,8 +153,13 @@ export function Tracker({ token, first, api: { url, key }, pushKey }: Props) {
             </>
           )}
         </div>
+        {ringing && (
+          <button type="button" onClick={() => setRinging(false)} className="mt-6 min-h-14 w-full rounded-xl bg-white text-lg font-bold text-green-900">
+            وصلت، أوقف التنبيه
+          </button>
+        )}
         {order.status === "waiting" && (
-          <div className="mt-8">
+          <div className="mt-6">
             {alerts === "off" || alerts === "busy" ? (
               <>
                 <button type="button" disabled={alerts === "busy"} onClick={enable} className="min-h-14 w-full rounded-xl bg-action text-lg font-bold text-white disabled:opacity-60">
@@ -145,7 +170,7 @@ export function Tracker({ token, first, api: { url, key }, pushKey }: Props) {
             ) : (
               <p role="alert" className="rounded-2xl border border-line bg-white p-4 leading-7 font-medium">
                 {alerts === "push"
-                  ? "تم. يوصلك إشعار لما يجهز طلبك، حتى لو قفلت الصفحة."
+                  ? "تم. يهتز جوالك ويوصلك إشعار لما يجهز طلبك، حتى لو قفلت الصفحة."
                   : "تم. خلّ هذه الصفحة مفتوحة قدامك، ويطلع صوت أول ما يجهز طلبك. تأكد أن جوالك مو صامت."}
               </p>
             )}
