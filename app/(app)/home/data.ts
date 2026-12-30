@@ -64,3 +64,9 @@ export async function readSetup() {
     hasPay: pay.error ? true : pay.data.length > 0,
   };
 }
+
+/** تذاكر دعم وصلها رد وما انقفلت. صفر قبل تشغيل ملف التذاكر. */
+export async function readReplies() {
+  const { count } = await (await createClient()).from("support_tickets").select("id", { count: "exact", head: true }).eq("answered", true).eq("closed", false);
+  return count ?? 0;
+}

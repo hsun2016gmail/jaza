@@ -24,6 +24,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     items: wordsOf(me.org).items,
     prep: wordsOf(me.org).orders || !!me.org.prep_on,
   };
+  // الموظف ما عنده قائمة، فالدعم زر جنب الخروج
+  const help = (
+    <Link href="/support" aria-label="الدعم والمشاكل" className="grid size-11 place-items-center rounded-xl border border-current">
+      <Icon name="help" className="size-5" />
+    </Link>
+  );
   return (
     <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] print:block">
       <header className="bg-ink text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto print:hidden">
@@ -45,7 +51,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 بيع
               </Link>
             ) : (
-              <LogoutButton />
+              <span className="flex gap-2">
+                {help}
+                <LogoutButton />
+              </span>
             )}
           </div>
         </div>
@@ -56,7 +65,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ) : (
           <Nav allowed={(Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me, p) && (p !== "prep" || me.org.prep_on))} />
         )}
-        <div className="mt-auto hidden p-5 lg:block">
+        <div className="mt-auto hidden gap-2 p-5 lg:flex">
+          {!owner && help}
           <LogoutButton />
         </div>
       </header>

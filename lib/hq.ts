@@ -41,10 +41,45 @@ export type Ticket = {
   user_name: string;
   kind: TicketKind;
   message: string;
-  reply: string;
   closed: boolean;
   created_at: string;
+  /** الباقي يجي مع ملف التذاكر */
+  no?: number;
+  priority?: Priority;
+  /** آخر رسالة من الدعم، فالدور على المشترك */
+  answered?: boolean;
+  assignee?: string | null;
+  assignee_name?: string | null;
+  rating?: number | null;
+  rating_note?: string;
+  updated_at?: string;
 };
+export type TicketMessage = { id: string; from_support: boolean; user_name: string; body: string; has_image: boolean; created_at: string };
+export const PRIORITIES = { critical: "حرجة", high: "عالية", normal: "متوسطة", low: "منخفضة" } as const;
+export type Priority = keyof typeof PRIORITIES;
+export const RATINGS = [
+  ["5", "ممتاز"],
+  ["4", "جيد"],
+  ["3", "مقبول"],
+  ["2", "ضعيف"],
+  ["1", "سيئ"],
+] as const;
+
+/** اللي ينتظر ردنا أول، ثم الأهم، ثم الأقدم. */
+export function sortTickets<T extends Ticket>(tickets: T[]): T[] {
+  const rank = (t: Ticket) => Object.keys(PRIORITIES).indexOf(t.priority ?? "normal");
+  const at = (t: Ticket) => t.updated_at ?? t.created_at;
+  return tickets.toSorted((a, b) =>
+    a.closed || b.closed
+      ? Number(a.closed) - Number(b.closed) || at(b).localeCompare(at(a))
+      : Number(a.answered ?? false) - Number(b.answered ?? false) || rank(a) - rank(b) || at(a).localeCompare(at(b)));
+}
+/** حالة التذكرة مثل ما يفهمها المشترك، أو فريق الدعم. */
+export function ticketStatus(t: Pick<Ticket, "closed" | "answered" | "assignee">, support = false) {
+  if (t.closed) return "انحلّت";
+  if (t.answered) return support ? "ننتظر المشترك" : "وصل الرد";
+  return support ? "تنتظر ردك" : t.assignee ? "قيد المتابعة" : "وصلتنا";
+}
 export const TICKET_KINDS = { problem: "مشكلة", question: "سؤال", idea: "اقتراح" } as const;
 export type TicketKind = keyof typeof TICKET_KINDS;
 

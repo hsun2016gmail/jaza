@@ -1,69 +1,66 @@
-import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
-import { requireOwner } from "@/lib/auth";
+import Link from "next/link";
+import { requireMe } from "@/lib/auth";
 import { SUPPORT_WHATSAPP } from "@/lib/contact";
-import { TICKET_KINDS, type Ticket } from "@/lib/hq";
+import { TICKET_KINDS, ticketStatus, type Ticket } from "@/lib/hq";
 import { formatTime } from "@/lib/sales";
 import { createClient } from "@/lib/supabase";
 import { whatsappLink } from "@/lib/whatsapp";
 import { notReady } from "../accounts/data";
-import { Select, TextArea } from "../manage/_ui/fields";
-import { ActionForm } from "../manage/_ui/form";
-import { openTicket } from "./actions";
+import { Notice, NotReady } from "../accounts/_ui/parts";
 
 export const metadata: Metadata = { title: "الدعم والمشاكل" };
 
 export default async function SupportPage() {
   const db = await createClient();
-  const [me, { data, error }] = await Promise.all([
-    requireOwner(),
-    db.from("support_tickets").select("*").order("created_at", { ascending: false }).limit(50).overrideTypes<Ticket[], { merge: false }>(),
+  const [me, { data, error }, messages] = await Promise.all([
+    requireMe(),
+    db.from("support_tickets").select("*").order("closed").order("created_at", { ascending: false }).limit(50).overrideTypes<Ticket[], { merge: false }>(),
+    db.from("support_messages").select("id").limit(1), // هل تشغّل ملف التذاكر؟
   ]);
-  if (error && !notReady(error)) throw new Error(`تعذر قراءة رسائل الدعم: ${error.message}`);
+  const ready = !messages.error;
+  if (error && !notReady(error)) throw new Error(`تعذر قراءة تذاكر الدعم: ${error.message}`);
   return (
     <div className="mx-auto max-w-md">
+      <h1 className="text-xl font-bold">الدعم والمشاكل</h1>
+      {ready ? (
+        <Link href="/support/new" className="mt-4 grid min-h-12 place-items-center rounded-xl bg-action font-bold text-white">
+          افتح تذكرة
+        </Link>
+      ) : (
+        <NotReady />
+      )}
       <a
         href={whatsappLink(`السلام عليكم، أحتاج مساعدة في كاشير جازة. المنشأة: ${me.org.name}`, SUPPORT_WHATSAPP)}
         target="_blank"
         rel="noopener noreferrer"
-        className="mb-4 grid min-h-12 place-items-center rounded-xl border border-line bg-white font-bold text-action"
+        className="mt-3 grid min-h-12 place-items-center rounded-xl border border-line bg-white font-bold text-action"
       >
         الدعم بالواتساب
       </a>
-      {data && (
-        <>
-          <ActionForm key={data[0]?.id ?? "new"} title="عندك مشكلة أو سؤال؟" action={openTicket} back="/home" submit="إرسال">
-            <input type="hidden" name="request" defaultValue={randomUUID()} />
-            <Select label="النوع" name="kind" options={Object.entries(TICKET_KINDS)} />
-            <TextArea label="اشرح لنا" name="message" maxLength={1000} hint="اكتب وش كنت تسوي ووش ظهر لك. الرد يوصلك هنا في نفس الصفحة." />
-          </ActionForm>
-          {data.length > 0 && (
-            <section aria-labelledby="mine" className="mt-6">
-              <h2 id="mine" className="font-bold">
-                رسائلك
-              </h2>
-              <ul className="mt-2 grid gap-2">
-                {data.map((t) => (
-                  <li key={t.id} className="rounded-2xl border border-line bg-white p-4">
-                    <p className="flex justify-between gap-3 text-sm text-muted">
-                      <span>
-                        {TICKET_KINDS[t.kind]}، {formatTime(t.created_at, me.org.timezone)}
-                      </span>
-                      <span className={`shrink-0 font-medium ${t.closed ? "text-green-800" : ""}`}>{t.closed ? "انحلّت" : t.reply ? "وصل الرد" : "وصلتنا"}</span>
-                    </p>
-                    <p className="mt-1 leading-7 break-words whitespace-pre-wrap">{t.message}</p>
-                    {t.reply && (
-                      <p className="mt-2 rounded-xl bg-page p-3 leading-7 break-words whitespace-pre-wrap">
-                        <span className="block text-sm font-bold">رد الدعم</span>
-                        {t.reply}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
+      {ready && data?.length === 0 && <Notice>ما عندك تذاكر. إذا واجهتك مشكلة أو عندك سؤال، افتح تذكرة ونرد عليك هنا.</Notice>}
+      {ready && !!data?.length && (
+        <section aria-labelledby="mine" className="mt-6">
+          <h2 id="mine" className="font-bold">
+            {me.role === "owner" ? "تذاكر المنشأة" : "تذاكرك"}
+          </h2>
+          <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2">
+            {data.map((t) => (
+              <li key={t.id}>
+                <Link href={`/support/${t.id}`} className="block rounded-2xl border border-line bg-white p-4">
+                  <span className="flex justify-between gap-3">
+                    <span className="font-bold">تذكرة {t.no}</span>
+                    <span className={`shrink-0 text-sm font-medium ${t.closed ? "text-green-800" : t.answered ? "text-action" : "text-muted"}`}>{ticketStatus(t)}</span>
+                  </span>
+                  <span className="mt-1 line-clamp-2 break-words">{t.message}</span>
+                  <span className="mt-1 block text-sm break-words text-muted">
+                    {TICKET_KINDS[t.kind]} من {t.user_name}، {formatTime(t.created_at, me.org.timezone)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

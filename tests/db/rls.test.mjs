@@ -1235,3 +1235,91 @@ test("الولاء بالنقاط: كسب واستبدال وانتهاء وإل
   await set("loyalty_every = 0");
   await assert.rejects(buy(), /loyalty_off/);
 });
+
+test("التذاكر: كل واحد تذاكره، والمحادثة والصور معزولة، والأولوية والمسؤول والتقييم", async () => {
+  // رسائل قديمة مع ردها تنتقل للمحادثة، وإعادة الملف ما تكررها
+  const sql = read("../../supabase/migrations/20270104000000_tickets.sql");
+  await db.exec(sql);
+  await db.exec(sql);
+  const old = (await admin("select * from support_tickets where reply <> ''"))[0];
+  assert.deepEqual((await admin("select from_support, body from support_messages where ticket_id = $1 order by created_at", [old.id])).map((m) => [m.from_support, m.body]), [[false, "الطابعة ما تشتغل"], [true, "حدّث التطبيق"]]);
+  assert.equal(old.answered, true);
+  await admin("update support_tickets set closed = true");
+
+  const login = async (n) => (await admin("insert into auth.users (email) values ($1) returning id", [`${n}@jaza.test`]))[0].id;
+  const [agent, billing] = [await login("agent2"), await login("billing2")];
+  await as(U.owner, "select save_hq_member($1, 'ريم', $2, true)", [agent, ["support"]]);
+  await as(U.owner, "select save_hq_member($1, 'مالية', $2, true)", [billing, ["billing"]]);
+
+  const image = "data:image/png;base64,iVBORw0KGgo=";
+  const open = (u, o = {}) => as(u, "select open_support($1, $2, $3, $4, $5) id", [o.kind ?? "problem", o.message ?? "الكاشير ما يحفظ", o.stopped ?? false, o.image ?? null, o.key ?? randomUUID()]).then((r) => r[0].id);
+  const key = randomUUID();
+  const id = await open(U.cashier1, { stopped: true, image, key });
+  assert.equal(await open(U.cashier1, { key }), id);
+  await assert.rejects(open(U.stranger), /not_allowed/);
+  await assert.rejects(open(null), /.*/);
+  await assert.rejects(open(U.cashier1, { image: "data:text/html;base64,AAAA" }), /check constraint/);
+  await assert.rejects(open(U.cashier1, { message: " ا " }), /check constraint/);
+
+  // من يشوف
+  const tickets = (u) => as(u, "select * from support_tickets where id = $1", [id]);
+  const messages = (u) => as(u, "select id, from_support, user_name, body, has_image from support_messages where ticket_id = $1 order by created_at", [id]);
+  const picture = (await messages(U.owner))[0].id;
+  const see = (u) => as(u, "select support_image($1) i", [picture]).then((r) => r[0].i);
+  for (const u of [U.cashier1, U.owner]) {
+    assert.deepEqual([(await tickets(u)).length, (await messages(u)).length, await see(u)], [1, 1, image]);
+  }
+  assert.equal(await see(agent), image);
+  for (const u of [U.cashier2, U.otherOwner, billing]) assert.deepEqual([(await tickets(u)).length, (await messages(u)).length, await see(u)], [0, 0, null]);
+  assert.equal((await tickets(U.owner))[0].priority, "critical");
+  for (const q of ["select user_id from support_messages", "select * from support_images", "update support_messages set body = 'x'", "delete from support_messages", "update support_tickets set priority = 'low'"])
+    await assert.rejects(as(U.owner, q), denied, q);
+  await assert.rejects(as(null, "select support_image($1)", [picture], "anon"), denied);
+
+  // الدعم يرد: يصير هو المسؤول، واسمه ما يوصل المشترك
+  const save = (u, o = {}) => as(u, "select hq_save_ticket($1, $2, $3, $4, $5, $6, $7)", [o.id ?? id, o.body ?? "", o.image ?? null, o.priority ?? "critical", o.assignee ?? null, o.closed ?? false, o.key ?? randomUUID()]);
+  for (const u of [billing, U.otherOwner, U.cashier1]) {
+    await assert.rejects(save(u, { body: "رد" }), /not_allowed/);
+    await assert.rejects(as(u, "select hq_ticket($1)", [id]), /not_allowed/);
+    assert.deepEqual((await as(u, "select hq_tickets() t"))[0].t, []);
+  }
+  const k = randomUUID();
+  await save(agent, { body: "حدّث الصفحة", key: k });
+  await save(agent, { body: "حدّث الصفحة", key: k, priority: "low" });
+  const hq = async () => (await as(agent, "select hq_ticket($1) t", [id]))[0].t;
+  let h = await hq();
+  assert.deepEqual([h.ticket.assignee_name, h.ticket.answered, h.ticket.priority, h.messages.length, h.messages[1].user_name], ["ريم", true, "critical", 2, "ريم"]);
+  assert.ok(h.team.some((t) => t.id === U.owner) && !h.team.some((t) => t.id === billing));
+  assert.equal((await messages(U.cashier1))[1].user_name, "دعم جازة");
+  await assert.rejects(save(agent, { assignee: billing }), /invalid_assignee/);
+  await assert.rejects(save(agent, { priority: "x" }), /check constraint/);
+  await save(agent, { assignee: U.owner, priority: "high", closed: true });
+  h = await hq();
+  assert.deepEqual([h.ticket.assignee, h.ticket.priority, h.ticket.closed], [U.owner, "high", true]);
+
+  // المشترك يقيّم، ورده يفتحها من جديد
+  const rate = (u, n) => as(u, "select rate_support($1, $2, 'سريع')", [id, n]);
+  for (const u of [U.cashier2, U.otherOwner]) {
+    await assert.rejects(rate(u, 5), /ticket_not_found/);
+    await assert.rejects(as(u, "select reply_support($1, 'رد', null, $2)", [id, randomUUID()]), /ticket_not_found/);
+  }
+  for (const n of [0, 6]) await assert.rejects(rate(U.cashier1, n), /check constraint/);
+  await rate(U.cashier1, 4);
+  assert.deepEqual([(await hq()).ticket.rating, (await hq()).ticket.rating_note], [4, "سريع"]);
+  await as(U.owner, "select reply_support($1, 'رجعت المشكلة', null, $2)", [id, randomUUID()]);
+  assert.deepEqual((({ closed, answered, rating }) => [closed, answered, rating])((await tickets(U.owner))[0]), [false, false, null]);
+  await assert.rejects(as(U.owner, "select reply_support($1, ' ', null, $2)", [id, randomUUID()]), /check constraint/);
+
+  const actions = (await as(U.owner, "select hq_data() d"))[0].d.log.map((l) => l.action);
+  const no = (await tickets(U.owner))[0].no;
+  for (const a of [`رد على التذكرة ${no}`, `غيّر أولوية التذكرة ${no} إلى عالية`, `أغلق التذكرة ${no}`]) assert.equal(actions.filter((x) => x === a).length, 1, a);
+
+  // الحدود
+  for (let i = 0; i < 9; i++) await open(U.cashier1);
+  await assert.rejects(open(U.cashier1), /too_many_tickets/);
+  await admin("update support_messages set has_image = true where ticket_id in (select id from support_tickets where org_id = $1)", [X.org]);
+  await admin("insert into support_messages (ticket_id, from_support, user_name, body, has_image, request_id) select $1, false, 'x', 'x', true, gen_random_uuid() from generate_series(1, 30)", [id]);
+  await assert.rejects(as(U.owner, "select reply_support($1, 'رد', null, $2)", [id, randomUUID()]), /too_many_messages/);
+  await as(U.owner, "select save_hq_member($1, 'ريم', $2, false)", [agent, ["support"]]); // الإيقاف يسري فوراً
+  await assert.rejects(hq(), /not_allowed/);
+});

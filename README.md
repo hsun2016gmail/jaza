@@ -70,6 +70,8 @@ select private.setup_organization(
 17. شغّل `supabase/migrations/20270101100000_hq.sql` لإدارة الشركة JAZA HQ ومشاكل المشتركين.
 18. شغّل `supabase/migrations/20270102000000_marketers.sql` للتسويق بالعمولة.
 19. شغّل `supabase/migrations/20270103000000_points.sql` للولاء بالنقاط والمكافآت.
+20. شغّل `supabase/migrations/20270104000000_tickets.sql` لتذاكر الدعم. إذا أعدت تشغيل ملف JAZA HQ، أعد هذا بعده.
+
 
 ## النشر للتجربة على Netlify
 

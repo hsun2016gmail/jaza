@@ -9,6 +9,7 @@ import { whatsappLink } from "@/lib/whatsapp";
 import { NotReady } from "@/app/(app)/accounts/_ui/parts";
 import { today } from "@/app/(app)/accounts/data";
 import { getHq } from "@/app/hq/data";
+import { TicketBadge } from "@/app/hq/issues/badge";
 
 export const metadata: Metadata = { title: "JAZA HQ" };
 
@@ -98,7 +99,10 @@ export default async function Overview() {
           {open.slice(0, 5).map((t) => (
             <li key={t.id}>
               <Link href={`/hq/issues/${t.id}`} prefetch={false} className="block py-3">
-                <span className="block font-medium break-words">{t.org_name}</span>
+                <span className="flex justify-between gap-3">
+                  <span className="min-w-0 font-medium break-words">{t.org_name}</span>
+                  <TicketBadge ticket={t} />
+                </span>
                 <span className="line-clamp-2 text-sm break-words text-muted">{t.message}</span>
               </Link>
             </li>

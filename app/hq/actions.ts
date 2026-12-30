@@ -5,7 +5,7 @@ import { createLogin, deleteLogin, setPassword, WEAK } from "@/lib/admin";
 import { requireHq } from "@/lib/auth";
 import { isDay } from "@/lib/day";
 import { latinDigits, parsePrice } from "@/lib/money";
-import { addPeriod, HQ_PERMISSIONS, parseCode, startOf, type HqPermission } from "@/lib/hq";
+import { addPeriod, HQ_PERMISSIONS, parseCode, PRIORITIES, startOf, type HqPermission } from "@/lib/hq";
 import { UUID } from "@/lib/shop";
 import { createClient } from "@/lib/supabase";
 import { whatsappNumber } from "@/lib/whatsapp";
@@ -131,16 +131,26 @@ export async function voidPayment(org: string, id: string) {
   redirect(`/hq/subscribers/${org}`);
 }
 
-export async function answerTicket(id: string, _: FormState, form: FormData): Promise<FormState> {
+export async function saveTicket(id: string, _: FormState, form: FormData): Promise<FormState> {
   await requireHq("support");
-  const reply = text(form, "reply");
+  const [reply, priority, assignee, request, image] = ["reply", "priority", "assignee", "request", "image"].map((k) => text(form, k));
   if (reply.length > 1000) return { error: "الرد طويل، اختصره إلى 1000 حرف" };
-  const { error } = await (await createClient()).rpc("answer_ticket", { p_id: id, p_reply: reply, p_closed: form.has("closed") });
+  if (!Object.hasOwn(PRIORITIES, priority) || !UUID.test(request)) return { error: "حدّث الصفحة وحاول مرة ثانية" };
+  const { error } = await (await createClient()).rpc("hq_save_ticket", {
+    p_id: id,
+    p_body: reply,
+    p_image: image || null,
+    p_priority: priority,
+    p_assignee: assignee || null,
+    p_closed: form.has("closed"),
+    p_request_id: request,
+  });
+  if (error?.message === "invalid_assignee") return { error: "هذا الموظف ما عنده صلاحية الدعم. حدّث الصفحة واختر غيره" };
   if (error) {
-    console.error("answer_ticket failed", error.code, error.message);
-    return { error: "ما انحفظ الرد. حاول مرة ثانية" };
+    console.error("hq_save_ticket failed", error.code, error.message);
+    return { error: "ما انحفظ. اضغط حفظ مرة ثانية، وما راح يتكرر الرد" };
   }
-  redirect("/hq/issues");
+  redirect(`/hq/issues/${id}`);
 }
 
 export async function saveMember(id: string | null, _: FormState, form: FormData): Promise<FormState> {

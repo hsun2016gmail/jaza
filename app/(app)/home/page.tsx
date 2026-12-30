@@ -12,7 +12,7 @@ import { getHq } from "@/app/hq/data";
 import { readStock } from "../stock/data";
 import { Icon, type IconName } from "../icons";
 import { WeekChart } from "./chart";
-import { readItems, readSetup, readSince } from "./data";
+import { readItems, readReplies, readSetup, readSince } from "./data";
 
 export const metadata: Metadata = { title: "الرئيسية" };
 
@@ -20,12 +20,13 @@ export default async function HomePage() {
   const now = new Date();
   // نتوقع توقيت المنشأة ونقرأ مع الحساب بنفس اللحظة، ويوم زيادة احتياطاً لو اختلف
   const guess = businessDay(now, "Asia/Riyadh", 5);
-  const [me, setup, sales, items, stock, platform] = await Promise.all([
+  const [me, setup, sales, items, stock, replies, platform] = await Promise.all([
     requireOwner(),
     readSetup(),
     readSince(addDays(guess, -14)),
     readItems(addDays(guess, -6)),
     readStock(),
+    readReplies(),
     isPlatformAdmin().then((admin) => (admin ? getHq() : null)),
   ]);
   const due = platform?.subscribers.filter(followUp).length ?? 0;
@@ -98,6 +99,13 @@ export default async function HomePage() {
               مشاكل مفتوحة: {open}، تحتاج متابعة: {due}
             </span>
           </span>
+        </Link>
+      )}
+
+      {replies > 0 && (
+        <Link href="/support" className="flex items-center gap-3 rounded-2xl border border-action bg-white p-4 lg:col-span-3">
+          <Icon name="help" className="size-7 text-action" />
+          <span className="font-bold text-action">وصلك رد من الدعم</span>
         </Link>
       )}
 

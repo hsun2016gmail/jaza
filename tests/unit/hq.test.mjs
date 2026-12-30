@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addPeriod, followUp, parseCode, platformStats, startOf, statusOf, statusText } from "../../lib/hq.ts";
+import { addPeriod, followUp, parseCode, platformStats, sortTickets, startOf, statusOf, statusText, ticketStatus } from "../../lib/hq.ts";
 
 const sub = (o = {}) => ({ id: "a", name: "كوفي", owner_name: "سعد", branches: 1, items: 3, created_at: "2026-12-01T10:00:00Z", trial_last_day: "2027-01-20", suspended: false, subscribed: false, today: "2027-01-10", last_sale: "2027-01-10", sales_7: 5, ...o });
 
@@ -52,4 +52,13 @@ test("التمديد: من آخر يوم باقي، ونهاية الشهر صح
 
 test("كود المسوّق", () => {
   assert.deepEqual([parseCode(" Ahmed10 "), parseCode("ab"), parseCode("احمد"), parseCode("a b c"), parseCode("undefined&x=1")], ["ahmed10", null, null, null, null]);
+});
+
+test("التذاكر: ترتيبها وحالتها", () => {
+  const t = (id, o = {}) => ({ id, closed: false, answered: false, priority: "normal", created_at: "2027-01-01", updated_at: "2027-01-05", ...o });
+  const list = [t("مغلقة", { closed: true, priority: "critical" }), t("رددنا", { answered: true, priority: "critical" }), t("جديدة"), t("أقدم", { updated_at: "2027-01-02" }), t("حرجة", { priority: "critical" }), t("مغلقة أحدث", { closed: true, updated_at: "2027-01-09" })];
+  assert.deepEqual(sortTickets(list).map((x) => x.id), ["حرجة", "أقدم", "جديدة", "رددنا", "مغلقة أحدث", "مغلقة"]);
+  assert.deepEqual(sortTickets([{ id: "a", closed: true, created_at: "1" }, { id: "b", closed: false, created_at: "1" }]).map((x) => x.id), ["b", "a"]); // قبل ملف التذاكر
+  const cases = [[{}, "وصلتنا", "تنتظر ردك"], [{ assignee: "x" }, "قيد المتابعة", "تنتظر ردك"], [{ assignee: "x", answered: true }, "وصل الرد", "ننتظر المشترك"], [{ closed: true, answered: true }, "انحلّت", "انحلّت"]];
+  for (const [o, shop, hq] of cases) assert.deepEqual([ticketStatus(t("a", o)), ticketStatus(t("a", o), true)], [shop, hq]);
 });

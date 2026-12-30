@@ -17,12 +17,21 @@ test("HQ: مشكلة ودفعة وموظف دعم بصلاحيته، والسج�
   await signedIn(s);
   await go(s, "الدعم والمشاكل");
   await expect(s.getByRole("link", { name: "الدعم بالواتساب" })).toHaveAttribute("href", /^https:\/\/wa\.me\/9665\d{8}\?text=/);
+  await s.getByRole("link", { name: "افتح تذكرة" }).click();
   await s.getByRole("button", { name: "إرسال" }).click();
   await expect(s.getByText("اشرح المشكلة بكلمات أكثر")).toBeVisible();
   await s.getByLabel("اشرح لنا").fill(`الطابعة ما تشتغل ${id}`);
+  await s.getByLabel("البيع متوقف عندي الآن").check();
+  await s.locator("input[type=file]").setInputFiles("app/icon.png");
+  await expect(s.getByAltText("الصورة الجديدة")).toBeVisible();
+  expect(await fits(s)).toBe(true);
   await s.getByRole("button", { name: "إرسال" }).click();
-  await expect(s.getByRole("region", { name: "رسائلك" })).toContainText("وصلتنا");
-  await expect(s.getByLabel("اشرح لنا")).toHaveValue("");
+  await expect(s.getByRole("heading", { name: /^تذكرة \d+/ })).toContainText("وصلتنا");
+  const ticket = s.url();
+  const chat = s.getByRole("list", { name: "المحادثة" });
+  await expect(chat).toContainText(`الطابعة ما تشتغل ${id}`);
+  const picture = chat.getByRole("img");
+  await expect.poll(() => picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   expect(await fits(s)).toBe(true);
 
   // المالك: موظف دعم، ثم دفعة
@@ -83,12 +92,54 @@ test("HQ: مشكلة ودفعة وموظف دعم بصلاحيته، والسج�
   await a.goto("/hq/issues");
   expect(await fits(a)).toBe(true);
   await a.getByRole("link", { name: new RegExp(id) }).first().click();
+  await expect(a.getByRole("main")).toContainText("حرجة");
   await a.getByLabel("ردك").fill("حدّث التطبيق وجرّب");
+  await a.getByLabel("الأولوية").selectOption({ label: "عالية" });
+  expect(await fits(a)).toBe(true);
+  await a.getByRole("button", { name: "حفظ" }).click();
+  await expect(a.getByRole("list", { name: "المحادثة" })).toContainText(`ريم ${id}`);
+  await expect(a.getByLabel("ردك")).toHaveValue("");
+  await expect(a.getByLabel("المسؤول").locator("option:checked")).toHaveText(`ريم ${id} (أنت)`);
+
+  // المشترك يوصله الرد بدون اسم الموظف، يرد، ثم يقيّم
+  await s.goto("/home");
+  await s.getByRole("link", { name: "وصلك رد من الدعم" }).click();
+  await s.getByRole("link", { name: /وصل الرد/ }).click();
+  await expect(chat).toContainText("دعم جازة");
+  await expect(chat).toContainText("حدّث التطبيق وجرّب");
+  await expect(s.getByRole("main")).not.toContainText("ريم");
+  await s.getByRole("button", { name: "إرسال", exact: true }).click();
+  await expect(s.getByText("اكتب رسالتك أو أرفق صورة")).toBeVisible();
+  await s.getByLabel("رسالتك").fill("اشتغلت شكراً");
+  await s.getByRole("button", { name: "إرسال", exact: true }).click();
+  await expect(s.getByLabel("رسالتك")).toHaveValue("");
+  await expect(s.getByRole("heading", { name: /^تذكرة \d+/ })).toContainText("قيد المتابعة");
+  expect(await fits(s)).toBe(true);
+  await a.reload();
+  await expect(a.getByRole("list", { name: "المحادثة" })).toContainText("اشتغلت شكراً");
   await a.getByLabel("انحلّت المشكلة").check();
   await a.getByRole("button", { name: "حفظ" }).click();
-  await expect(a.getByRole("listitem").filter({ hasText: shop })).toContainText("انحلّت");
-  await s.goto("/support");
-  await expect(s.getByRole("region", { name: "رسائلك" })).toContainText("حدّث التطبيق وجرّب");
+  await expect(a.getByRole("region", { name: /^تذكرة/ })).toContainText("انحلّت");
+  await s.reload();
+  await s.getByRole("button", { name: /أرسل التقييم/ }).click();
+  await expect(s.getByText("اختر تقييمك")).toBeVisible();
+  await s.getByLabel("تقييمك").selectOption({ label: "ممتاز" });
+  await s.getByRole("button", { name: /أرسل التقييم/ }).click();
+  await expect(s.getByText("تقييمك: ممتاز")).toBeVisible();
+  await a.goto("/hq/issues?show=closed");
+  await expect(a.getByRole("listitem").filter({ hasText: shop })).toContainText("التقييم ممتاز");
+
+  // موظف من منشأة ثانية: يوصل للدعم، وما يفتح تذكرة ولا صورة غيره
+  const c = await open();
+  await login(c, "cashier1");
+  await signedIn(c);
+  const src = await picture.getAttribute("src");
+  await c.getByRole("banner").getByRole("link", { name: "الدعم والمشاكل" }).click();
+  await expect(c.getByRole("link", { name: "افتح تذكرة" })).toBeVisible();
+  expect(await fits(c)).toBe(true);
+  expect((await c.request.get(src!)).status()).toBe(404);
+  await c.goto(ticket);
+  await expect(c.getByRole("list", { name: "المحادثة" })).toHaveCount(0);
 
   // إلغاء الدفعة، والسجل، وإيقاف الموظف
   await page.getByRole("link", { name: shop }).click();
@@ -97,7 +148,7 @@ test("HQ: مشكلة ودفعة وموظف دعم بصلاحيته، والسج�
   await expect(payments).toContainText("ملغاة");
   await nav.getByRole("link", { name: "السجل" }).click();
   const log = page.getByRole("listitem");
-  await expect(log.filter({ hasText: `${shop}: أغلق مشكلة` })).toContainText(`ريم ${id}`);
+  await expect(log.filter({ hasText: new RegExp(`${shop}: أغلق التذكرة \\d+`) })).toContainText(`ريم ${id}`);
   await expect(log.filter({ hasText: `${shop}: سجّل دفعة 99.00 ريال` })).toHaveCount(1);
   expect(await fits(page)).toBe(true);
   await nav.getByRole("link", { name: "الفريق" }).click();
