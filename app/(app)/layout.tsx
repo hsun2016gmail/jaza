@@ -13,6 +13,7 @@ import { LogoutButton } from "../logout-button";
 import { Icon } from "./icons";
 import { Menu, MenuButton } from "./menu";
 import { Nav } from "./nav";
+import { WatchErrors } from "./watch-errors";
 
 export const viewport: Viewport = { themeColor: "#241b15", viewportFit: "cover" };
 
@@ -70,6 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <LogoutButton />
         </div>
       </header>
+      <WatchErrors />
       <div className="min-w-0">
         {sellingStopped(me.org) ? (
           <div role="status" className="bg-red-700 px-4 py-3 text-center font-medium text-white print:hidden">

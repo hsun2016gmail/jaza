@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth";
+import { logError } from "@/lib/log-error";
 import { createClient } from "@/lib/supabase";
 import type { FormState } from "../../manage/_ui/form";
 
@@ -12,7 +13,7 @@ export async function markReviewed(key: string, _: FormState, form: FormData): P
   const note = String(form.get("note") ?? "").trim().slice(0, 300);
   const { error } = await (await createClient()).from("review_marks").insert({ org_id: me.org.id, item_key: key, note });
   if (error && error.code !== "23505") {
-    console.error("review mark failed", error.code, error.message);
+    logError("review mark", error);
     return FAILED;
   }
   revalidatePath("/report/review");
@@ -23,7 +24,7 @@ export async function unmark(key: string): Promise<FormState> {
   const me = await requireOwner();
   const { error } = await (await createClient()).from("review_marks").delete().eq("org_id", me.org.id).eq("item_key", key);
   if (error) {
-    console.error("review unmark failed", error.code, error.message);
+    logError("review unmark", error);
     return FAILED;
   }
   revalidatePath("/report/review");

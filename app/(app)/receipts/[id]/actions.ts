@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { logError } from "@/lib/log-error";
 import { createClient } from "@/lib/supabase";
 
 const MESSAGES: Record<string, string> = {
@@ -24,7 +25,7 @@ export async function voidSale(
   // إذا كانت ملغاة من قبل نعرض الإيصال، وفيه من ألغاها ومتى
   if (error && error.message !== "already_voided") {
     const known = MESSAGES[error.message];
-    if (!known) console.error("void_sale failed", error.code, error.message);
+    if (!known) logError("void_sale", error);
     return { error: known ?? "ما تأكد الإلغاء. تأكد من الإنترنت وحاول مرة ثانية" };
   }
   redirect(`/receipts/${id}`);

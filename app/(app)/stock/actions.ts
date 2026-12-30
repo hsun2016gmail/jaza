@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
+import { logError } from "@/lib/log-error";
 import { KINDS, parseQty, UNITS, type Kind, type Unit } from "@/lib/stock";
 import { savePhoto } from "@/lib/save-photo";
 import { createClient } from "@/lib/supabase";
@@ -33,7 +34,7 @@ export async function saveItem(id: string | null, _: FormState, form: FormData):
     : await table.insert({ org_id: me.org.id, name, unit, low_level }).select("id");
   if (error?.code === "23505") return fail("فيه صنف بنفس الاسم");
   if (error || !data.length) {
-    console.error("stock item failed", error?.code, error?.message);
+    logError("stock item", error);
     return fail("ما انحفظ. تأكد من الإنترنت وحاول مرة ثانية");
   }
   const photo = await savePhoto("item", data[0].id, form);
@@ -62,7 +63,7 @@ export async function moveStock(id: string, _: FormState, form: FormData): Promi
   });
   if (error) {
     const known = MESSAGES[error.message];
-    if (!known) console.error("move_stock failed", error.code, error.message);
+    if (!known) logError("move_stock", error);
     return fail(known ?? "ما انحفظ. تأكد من الإنترنت وحاول مرة ثانية");
   }
   redirect(`/stock/${id}?saved=${kind}`);
@@ -84,7 +85,7 @@ export async function saveRecipe(id: string, _: FormState, form: FormData): Prom
   }
   const { error } = await (await createClient()).rpc("set_recipe", { p_service_id: id, p_lines: lines });
   if (error) {
-    console.error("set_recipe failed", error.code, error.message);
+    logError("set_recipe", error);
     return fail("ما انحفظت المكونات. حدّث الصفحة وحاول مرة ثانية");
   }
   redirect("/stock/recipes");

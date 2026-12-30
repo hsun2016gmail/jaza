@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseEnv } from "./env";
+import { logError } from "./log-error";
 
 /**
  * اتصال بالمفتاح السري: يتجاوز كل صلاحيات RLS. استخدمه فقط لإدارة حسابات الدخول،
@@ -29,7 +30,7 @@ export async function createLogin(rawEmail: string, password: string): Promise<{
   if (error.code === "email_exists") return { error: "هذا البريد مستخدم لحساب ثاني" };
   if (error.code === "email_address_invalid" || error.code === "validation_failed") return { error: "اكتب بريداً صحيحاً" };
   if (error.code === "weak_password") return { error: "كلمة المرور ضعيفة، اختر أقوى منها" };
-  console.error("create login failed", error.code, error.status);
+  logError("create login", error);
   return { error: "ما انضاف الحساب. حاول مرة ثانية" };
 }
 
@@ -46,6 +47,6 @@ export async function setPassword(id: string, password: string): Promise<string 
   if (!admin) return NO_SECRET;
   const { error } = await admin.auth.admin.updateUserById(id, { password });
   if (!error) return null;
-  console.error("set password failed", error.code, error.status);
+  logError("set password", error);
   return error.code === "weak_password" ? "كلمة المرور ضعيفة، اختر أقوى منها" : "ما تغيّرت كلمة المرور. حاول مرة ثانية";
 }

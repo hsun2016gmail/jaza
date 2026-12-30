@@ -12,11 +12,13 @@ import { saveTicket } from "@/app/hq/actions";
 import { getHq } from "@/app/hq/data";
 import { requireHq } from "@/lib/auth";
 import { PRIORITIES, RATINGS, TICKET_KINDS, type Ticket, type TicketMessage } from "@/lib/hq";
+import type { AppError } from "@/lib/errors";
 import { formatTime } from "@/lib/sales";
 import { UUID } from "@/lib/shop";
 import { createClient } from "@/lib/supabase";
 import { whatsappLink } from "@/lib/whatsapp";
 import { TicketBadge } from "../badge";
+import { Errors } from "./errors";
 
 export const metadata: Metadata = { title: "تذكرة مشترك" };
 
@@ -26,7 +28,12 @@ export default async function Issue({ params }: PageProps<"/hq/issues/[id]">) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const db = await createClient();
-  const [, { subscribers }, { data, error }] = await Promise.all([requireHq("support"), getHq(), db.rpc("hq_ticket", { p_id: id })]);
+  const [, { subscribers }, { data, error }, errors] = await Promise.all([
+    requireHq("support"),
+    getHq(),
+    db.rpc("hq_ticket", { p_id: id }),
+    db.rpc("hq_ticket_errors", { p_id: id }), // خطأ فيها ما يمنع الرد على التذكرة
+  ]);
   if (notReady(error)) return <NotReady />;
   if (error) throw new Error(`تعذر قراءة التذكرة: ${error.message}`);
   if (!data) notFound();
@@ -92,6 +99,11 @@ export default async function Issue({ params }: PageProps<"/hq/issues/[id]">) {
             </a>
           )}
         </ActionForm>
+        {!errors.error && (
+          <div className="mt-4">
+            <Errors errors={errors.data as AppError[]} opened={t.created_at} />
+          </div>
+        )}
       </div>
     </div>
   );

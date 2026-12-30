@@ -70,7 +70,11 @@ select private.setup_organization(
 17. شغّل `supabase/migrations/20270101100000_hq.sql` لإدارة الشركة JAZA HQ ومشاكل المشتركين.
 18. شغّل `supabase/migrations/20270102000000_marketers.sql` للتسويق بالعمولة.
 19. شغّل `supabase/migrations/20270103000000_points.sql` للولاء بالنقاط والمكافآت.
-Q. شغّل `supabase/migrations/20270105000000_push.sql` لإشعارات الجوال لإدارة جازة. التفعيل من صفحة JAZA HQ، وفي الآيفون بعد إضافة جازة للشاشة الرئيسية.
+20. شغّل `supabase/migrations/20270104000000_tickets.sql` لتذاكر الدعم. إذا أعدت تشغيل ملف JAZA HQ، أعد هذا بعده.
+21. شغّل `supabase/migrations/20270105000000_push.sql` لإشعارات الجوال لإدارة جازة. التفعيل من صفحة JAZA HQ، وفي الآيفون بعد إضافة جازة للشاشة الرئيسية.
+22. شغّل `supabase/migrations/20270106000000_errors.sql` لسجل الأخطاء اللي يظهر جنب تذكرة المشترك.
+
+دليل الاستخدام في `lib/guide.ts`. إذا غيّرت اسم زر أو شاشة، غيّره هناك، والاختبار ينبهك إذا نسيت.
 
 ## النشر للتجربة على Netlify
 

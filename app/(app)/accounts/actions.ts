@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { isMonth, parsePercent, parseSalary, PERIODS } from "@/lib/accounts";
 import { requireOwner } from "@/lib/auth";
+import { logError } from "@/lib/log-error";
 import { parsePrice } from "@/lib/money";
 import { createClient } from "@/lib/supabase";
 import type { FormState } from "../manage/_ui/form";
@@ -27,7 +28,7 @@ async function call(name: string, args: Record<string, unknown>, next: string): 
   const { error } = await (await createClient()).rpc(name, args);
   if (error) {
     const known = MESSAGES[error.message];
-    if (!known) console.error(`${name} failed`, error.code, error.message);
+    if (!known) logError(name, error);
     return fail(known ?? "ما انحفظ. تأكد من الإنترنت وحاول مرة ثانية");
   }
   redirect(next);
@@ -112,7 +113,7 @@ export async function addFixed(_: FormState, form: FormData): Promise<FormState>
     .from("fixed_costs")
     .insert({ org_id: me.org.id, branch_id, name, amount, months, start_month: `${start}-01` });
   if (error) {
-    console.error("fixed cost failed", error.code, error.message);
+    logError("fixed cost", error);
     return fail("ما انحفظ. تأكد من الإنترنت وحاول مرة ثانية");
   }
   redirect("/accounts/fixed");
@@ -128,7 +129,7 @@ export async function endFixed(id: string, _: FormState, form: FormData): Promis
     .eq("id", id)
     .select("id");
   if (error || !data.length) {
-    console.error("end fixed failed", error?.code, error?.message);
+    logError("end fixed", error);
     return fail("ما انحفظ. تأكد من الإنترنت وحاول مرة ثانية");
   }
   redirect("/accounts/fixed");

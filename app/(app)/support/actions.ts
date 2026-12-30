@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireMe } from "@/lib/auth";
 import { TICKET_KINDS } from "@/lib/hq";
+import { logError } from "@/lib/log-error";
 import { alertLater } from "@/lib/push";
 import { UUID } from "@/lib/shop";
 import { createClient } from "@/lib/supabase";
@@ -30,7 +31,7 @@ export async function openTicket(_: FormState, form: FormData): Promise<FormStat
     p_request_id: request,
   });
   if (error) {
-    console.error("open_support failed", error.code, error.message);
+    logError("open_support", error);
     return { error: ERRORS[error.message] ?? FAILED };
   }
   const stopped = kind === "problem" && form.has("stopped");
@@ -49,7 +50,7 @@ export async function replyTicket(id: string, _: FormState, form: FormData): Pro
   if (message.length > 1000) return { error: "الرسالة طويلة، اختصرها إلى 1000 حرف" };
   const { error } = await (await createClient()).rpc("reply_support", { p_id: id, p_body: message, p_image: image || null, p_request_id: request });
   if (error) {
-    console.error("reply_support failed", error.code, error.message);
+    logError("reply_support", error);
     return { error: ERRORS[error.message] ?? FAILED };
   }
   alertLater({ title: `رد من ${me.org.name}`, body: message.slice(0, 150) || "أرسل صورة", url: `/hq/issues/${id}`, tag: id }, { permission: "support" });
@@ -63,7 +64,7 @@ export async function rateTicket(id: string, _: FormState, form: FormData): Prom
   if (note.length > 300) return { error: "الملاحظة طويلة، اختصرها إلى 300 حرف" };
   const { error } = await (await createClient()).rpc("rate_support", { p_id: id, p_rating: +rating, p_note: note });
   if (error) {
-    console.error("rate_support failed", error.code, error.message);
+    logError("rate_support", error);
     return { error: "ما انحفظ التقييم. حاول مرة ثانية" };
   }
   redirect(`/support/${id}`);

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import { isColor } from "@/lib/card-colors";
+import { logError } from "@/lib/log-error";
 import { latinDigits, parsePrice } from "@/lib/money";
 import { UUID } from "@/lib/shop";
 import { createClient } from "@/lib/supabase";
@@ -40,7 +41,7 @@ export async function saveLoyalty(_: FormState, form: FormData): Promise<FormSta
   else return { error: "اختر نوع البرنامج" };
   const { data, error } = await (await createClient()).from("organizations").update(change).eq("id", me.org.id).select("id");
   if (error || !data.length) {
-    console.error("saveLoyalty failed", error?.code, error?.message);
+    logError("saveLoyalty", error);
     return { error: FAILED };
   }
   redirect("/manage/loyalty?saved=1");
@@ -59,7 +60,7 @@ export async function saveReward(id: string | null, _: FormState, form: FormData
     ? db.update({ name, points, value, active: form.has("active") }).eq("id", id).select("id")
     : db.insert({ org_id: me.org.id, name, points, value }).select("id"));
   if (error || !data.length) {
-    console.error("saveReward failed", error?.code, error?.message);
+    logError("saveReward", error);
     return { error: FAILED };
   }
   redirect("/manage/loyalty/rewards");
@@ -81,7 +82,7 @@ export async function adjustPoints(id: string, _: FormState, form: FormData): Pr
   if (error?.message === "points_short") return { error: "رصيده أقل من هذا العدد" };
   if (error?.message === "loyalty_off") return { error: "نظام النقاط متوقف. شغّله أولاً" };
   if (error) {
-    console.error("adjust_points failed", error.code, error.message);
+    logError("adjust_points", error);
     return { error: "ما انحفظ. اضغط حفظ مرة ثانية، وما راح يتكرر" };
   }
   redirect(`/manage/loyalty/${id}?saved=1`);
@@ -91,7 +92,7 @@ export async function forgetCustomer(id: string): Promise<FormState> {
   await requireOwner();
   const { error } = await (await createClient()).rpc("forget_customer", { p_id: id });
   if (error) {
-    console.error("forget_customer failed", error.code, error.message);
+    logError("forget_customer", error);
     return { error: "ما انحذف. حاول مرة ثانية" };
   }
   revalidatePath("/manage/loyalty");
@@ -104,7 +105,7 @@ export async function saveCard(_: FormState, form: FormData): Promise<FormState>
   if (!isColor(card_color) || !isColor(card_accent)) return { error: "اختر اللونين" };
   const { data, error } = await (await createClient()).from("organizations").update({ card_color, card_accent }).eq("id", me.org.id).select("id");
   if (error || !data.length) {
-    console.error("saveCard failed", error?.code, error?.message);
+    logError("saveCard", error);
     return { error: FAILED };
   }
   redirect("/manage/loyalty?saved=1");

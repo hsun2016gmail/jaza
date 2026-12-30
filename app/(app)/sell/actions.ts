@@ -1,5 +1,6 @@
 "use server";
 
+import { logError } from "@/lib/log-error";
 import type { Card } from "@/lib/loyalty";
 import { STOPPED } from "@/lib/subscription";
 import { createClient } from "@/lib/supabase";
@@ -52,7 +53,7 @@ export async function createSale(input: SaleInput): Promise<SaleResult> {
   if (!error) return { id: data.id };
 
   const known = MESSAGES[error.message];
-  if (!known) console.error("create_sale failed", error.code, error.message);
+  if (!known) logError("create_sale", error);
   return {
     error: known ?? "ما تأكد حفظ العملية. اضغط «إتمام البيع» مرة ثانية بدون تغيير، وما راح تتكرر",
     stale: !!known,
@@ -63,5 +64,5 @@ export async function createSale(input: SaleInput): Promise<SaleResult> {
 export async function findCustomer(phone: string): Promise<Card | null | undefined> {
   const { data, error } = await (await createClient()).rpc("customer_card", { p_phone: phone });
   if (!error) return data as Card | null;
-  console.error("customer_card failed", error.code, error.message);
+  logError("customer_card", error);
 }

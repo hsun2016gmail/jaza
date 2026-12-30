@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createAdminClient, createLogin, deleteLogin, setPassword } from "@/lib/admin";
 import { requireOwner } from "@/lib/auth";
 import { isActivity } from "@/lib/activity";
+import { logError } from "@/lib/log-error";
 import { latinDigits, parsePrice } from "@/lib/money";
 import { parseChoices, type Choice } from "@/lib/options";
 import { PERMISSIONS, type Permission } from "@/lib/permissions";
@@ -21,7 +22,7 @@ type DbResult = { data: unknown[] | null; error: { code: string; message: string
 function problem({ data, error }: DbResult, duplicate = "الاسم مستخدم من قبل"): string | null {
   if (error?.code === "23505") return duplicate;
   if (error) {
-    console.error("save failed", error.code, error.message);
+    logError("save", error);
     return "ما انحفظ. تأكد من الإنترنت وحاول مرة ثانية";
   }
   return data?.length ? null : "هذا السجل غير موجود. ارجع للقائمة وحاول من جديد";
@@ -119,7 +120,7 @@ export async function saveService(id: string | null, _: FormState, form: FormDat
       : null,
   ];
   if (results.some(Boolean)) {
-    console.error("branch prices failed", results);
+    logError("branch prices", results.find(Boolean));
     return fail(
       id
         ? "انحفظ السعر الأساسي، لكن أسعار الفروع ما انحفظت كلها. اضغط حفظ مرة ثانية"
@@ -193,7 +194,7 @@ export async function addCashier(_: FormState, form: FormData): Promise<FormStat
     .from("profiles")
     .insert({ user_id: login.id, org_id: me.org.id, role: "cashier", branch_id, name: named.name, ...allowed });
   if (profile.error) {
-    console.error("cashier profile failed", profile.error.code, profile.error.message);
+    logError("cashier profile", profile.error);
     await deleteLogin(login.id); // ما نترك حساباً بدون فرع
     return fail("ما انضاف المستخدم. حاول مرة ثانية");
   }
@@ -273,7 +274,7 @@ export async function saveShop(_: FormState, form: FormData): Promise<FormState>
   if (logo) {
     const saved = await db.rpc("set_logo", { p_image: logo === "remove" ? null : logo });
     if (saved.error) {
-      console.error("set_logo failed", saved.error.code, saved.error.message);
+      logError("set_logo", saved.error);
       return fail("انحفظت البيانات، لكن الشعار ما انحفظ. جرّب صورة ثانية");
     }
   }

@@ -1356,3 +1356,35 @@ test("الإشعارات: أجهزة الإدارة فقط، وكل واحد ح�
     await assert.rejects(as(null, sql, [], "anon"), denied, sql);
   }
 });
+
+test("سجل الأخطاء: كل واحد يكتب في سجل منشأته، والدعم فقط يقرأ أخطاء منشأة التذكرة", async () => {
+  await db.exec(read("../../supabase/migrations/20270106000000_errors.sql"));
+  await db.exec(read("../../supabase/migrations/20270106000000_errors.sql"));
+  await admin("update support_messages set created_at = now() - interval '2 days'"); // حد اليوم انتهى في اختبار سابق
+  await admin("update support_tickets set closed = true");
+  const log = (u, message, place = "/sell") => as(u, "select log_error($1, $2, '42501', 'آيفون')", [place, message]);
+  const [{ id }] = await as(U.cashier1, "select open_support('problem', 'ما يضبط البيع', false, null, gen_random_uuid()) id");
+  const [{ id: other }] = await as(U.otherOwner, "select open_support('problem', 'مشكلة عندي', false, null, gen_random_uuid()) id");
+  await log(U.cashier1, "أ");
+  await log(U.cashier1, "أ");
+  await log(U.owner, "ب", "/stock");
+  await log(U.otherOwner, "ج");
+  await log(U.stranger, "د"); // بدون منشأة
+  await log(U.owner, "  ");
+  const errors = async (ticket) => (await as(U.owner, "select hq_ticket_errors($1) e", [ticket]))[0].e;
+  assert.deepEqual((await errors(id)).map((e) => [e.message, e.times, e.same, e.place]).sort(), [["أ", 2, true, "/sell"], ["ب", 1, false, "/stock"]]);
+  assert.deepEqual((await errors(other)).map((e) => e.message), ["ج"]);
+  for (const u of [U.cashier1, U.otherOwner, U.stranger]) await assert.rejects(as(u, "select hq_ticket_errors($1)", [id]), /not_allowed/);
+  await assert.rejects(as(U.owner, "select * from private.app_errors"), denied);
+  await assert.rejects(as(null, "select log_error('a','b','c','d')", [], "anon"), denied);
+
+  // القديم ينحذف، والعدد له حد، والنص الطويل ينقص
+  await admin("update private.app_errors set last_at = now() - interval '31 days' where message = 'أ'");
+  await log(U.cashier1, "أ");
+  assert.deepEqual((await errors(id)).filter((e) => e.message === "أ").map((e) => e.times), [1]);
+  for (let i = 0; i < 205; i++) await log(U.owner, `رقم ${i}`);
+  await log(U.owner, "x".repeat(5000));
+  assert.equal((await admin("select count(*)::int n from private.app_errors where org_id = (select org_id from profiles where user_id = $1)", [U.owner]))[0].n, 200);
+  assert.equal((await errors(id)).length, 20);
+  assert.equal((await errors(id))[0].message.length, 300);
+});
