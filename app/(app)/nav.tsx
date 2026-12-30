@@ -6,7 +6,7 @@ import type { Permission } from "@/lib/permissions";
 import { Icon, type IconName } from "./icons";
 
 /** شريط الموظف: شاشاته قليلة فتبقى ظاهرة. المالك له قائمة menu.tsx */
-export function Nav({ allowed }: { allowed: Permission[] }) {
+export function Nav({ allowed, attend }: { allowed: Permission[]; attend: boolean }) {
   const path = usePathname();
   const may = (p: Permission) => allowed.includes(p);
   const links: { href: string; name: string; icon: IconName }[] = [
@@ -16,6 +16,7 @@ export function Nav({ allowed }: { allowed: Permission[] }) {
     ...(may("expenses") ? [{ href: "/expenses", name: "المصاريف", icon: "wallet" as const }] : []),
     ...(may("stock") ? [{ href: "/stock", name: "المخزون", icon: "stock" as const }] : []),
     ...(may("prep") ? [{ href: "/prep", name: "التحضير", icon: "cup" as const }] : []),
+    ...(attend ? [{ href: "/attend", name: "الحضور", icon: "clock" as const }] : []),
   ];
   return (
     <nav aria-label="القائمة الرئيسية" className="flex px-1 pb-1.5 lg:flex-col lg:gap-1 lg:p-3">
@@ -24,7 +25,7 @@ export function Nav({ allowed }: { allowed: Permission[] }) {
           key={href}
           href={href}
           aria-current={path.startsWith(href) ? "page" : undefined}
-          className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium text-[#d8c9bf] aria-[current]:bg-action aria-[current]:text-white lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:text-base"
+          className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl ${links.length > 6 ? "text-[11px]" : "text-xs"} font-medium text-[#d8c9bf] aria-[current]:bg-action aria-[current]:text-white lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:text-base`}
         >
           <Icon name={icon} />
           {name}

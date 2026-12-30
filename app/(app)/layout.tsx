@@ -64,7 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Menu {...menu} />
           </div>
         ) : (
-          <Nav allowed={(Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me, p) && (p !== "prep" || me.org.prep_on))} />
+          <Nav allowed={(Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me, p) && (p !== "prep" || me.org.prep_on))} attend={me.branch.lat != null || !me.permissions?.length} />
         )}
         <div className="mt-auto hidden gap-2 p-5 lg:flex">
           {!owner && help}

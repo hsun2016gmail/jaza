@@ -18,6 +18,7 @@ export const JOBS: { name: string; permissions: Permission[] }[] = [
   { name: "مشرف", permissions: ["sell", "discount", "void", "void_any", "report", "expenses", "stock", "prep"] },
   { name: "باريستا", permissions: ["prep"] },
   { name: "محاسب", permissions: ["report", "expenses"] },
+  { name: "حضور فقط", permissions: [] },
 ];
 export const CUSTOM = "موظف";
 
@@ -36,5 +37,5 @@ export function jobOf({ permissions = JOBS[0].permissions }: Account) {
 /** أول شاشة يقدر يفتحها. */
 export function homeOf(who: Account) {
   if (who.role === "owner") return "/home";
-  return can(who, "sell") ? "/sell" : can(who, "report") ? "/report" : can(who, "expenses") ? "/expenses" : can(who, "stock") ? "/stock" : can(who, "prep") ? "/prep" : "/receipts";
+  return can(who, "sell") ? "/sell" : can(who, "report") ? "/report" : can(who, "expenses") ? "/expenses" : can(who, "stock") ? "/stock" : can(who, "prep") ? "/prep" : "/attend";
 }

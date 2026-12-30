@@ -27,7 +27,7 @@ export default async function EditCashier({ params }: PageProps<"/manage/cashier
         autoComplete="new-password"
         hint="اتركها فارغة إذا ما تبي تغيّرها."
       />
-      {cashier.permissions && <Permissions hidden={hidden} value={cashier.permissions} />}
+      {cashier.permissions && <Permissions hidden={hidden} attendance={branches.some((b) => b.lat !== undefined)} value={cashier.permissions} />}
       <ActiveBox active={cashier.active} hint="إيقاف الحساب يمنعه من الدخول والبيع فوراً." />
     </ActionForm>
   );

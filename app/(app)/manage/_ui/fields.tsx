@@ -78,6 +78,10 @@ export type Branch = {
   menu_id?: string;
   camera_name?: string;
   camera_offset_minutes?: number;
+  /** ناقصة لين يتشغّل ملف الحضور، و null إذا ما تحدد الموقع */
+  lat?: number | null;
+  lng?: number | null;
+  geo_radius?: number;
 };
 
 export function BranchSelect({ branches, value }: { branches: Branch[]; value?: string }) {

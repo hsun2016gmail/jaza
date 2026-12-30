@@ -1459,3 +1459,96 @@ test("البيجر: رابط لكل طلب، وتنبيه واحد لكل «جا
     await assert.rejects(as(null, sql, [], "anon"), denied, sql);
   }
 });
+
+test("الحضور: داخل نطاق الفرع فقط، والوقت من الخادم، والتصحيح للمالك ومحفوظ", async () => {
+  const file = "../../supabase/migrations/20270108000000_attendance.sql";
+  await db.exec(read(file));
+  await db.exec(read(file));
+  const at = [24.7136, 46.6753];
+  const attend = async (u, entering, [lat, lng] = at, accuracy = 20) => (await as(u, "select attend($1, $2, $3, $4) r", [entering, lat, lng, accuracy]))[0].r;
+  const mine = async (u) => (await as(u, "select my_attendance() r"))[0].r;
+  const month = async (u = U.owner, day = today) => (await as(u, "select attendance_month($1) r", [day]))[0].r;
+  const shift = (u, user, a, b, off = []) => as(u, "select set_shift($1, $2, $3, $4)", [user, a, b, off]);
+  const fix = (u, user, id, day, a, b, why = "نسي") => as(u, "select fix_attendance($1, $2, $3, $4, $5, $6)", [user, id, day, a, b, why]);
+  const today = (await admin("select private.business_day($1, now())::text d", [X.org]))[0].d;
+  const plus = async (n) => (await admin("select ($1::date + $2::int)::text d", [today, n]))[0].d;
+
+  assert.deepEqual(await attend(U.cashier1, true), { problem: "no_place" });
+  assert.equal((await as(U.cashier1, "update branches set lat = 1, lng = 1")).affected, 0);
+  await assert.rejects(as(U.owner, "update branches set lat = 1, lng = null where id = $1", [X.b1]), /whole_place/);
+  await as(U.owner, "update branches set lat = $2, lng = $3 where id = $1", [X.b1, ...at]);
+
+  // درجة العرض 111,195 متر تقريباً
+  const north = (m) => [at[0] + m / 111195, at[1]];
+  assert.deepEqual(await attend(U.cashier1, true, north(340)), { problem: "far", distance: 340 });
+  assert.equal((await attend(U.cashier1, true, north(160), 500)).problem, "weak");
+  assert.equal((await attend(U.cashier1, true, north(160), 50)).problem, "far"); // هامش الدقة 50 متراً بالكثير
+  assert.equal((await attend(U.cashier1, true, north(160), 199)).problem, "far");
+  assert.deepEqual(await attend(U.cashier1, false), { problem: "not_in" });
+  for (const bad of [[NaN, 1], [91, 1], [1, 181], [null, 1]]) await assert.rejects(attend(U.cashier1, true, bad), /bad_place/);
+  await assert.rejects(attend(U.cashier1, true, at, -1), /bad_place/);
+  assert.deepEqual(await attend(U.cashier2, true), { problem: "no_place" }); // كل موظف على فرعه
+  for (const u of [U.owner, U.stopped, U.stranger]) await assert.rejects(attend(u, true), /not_allowed/);
+
+  assert.deepEqual(await attend(U.cashier1, true, north(120), 30), {});
+  assert.deepEqual(await attend(U.cashier1, true), {}); // انعاد الطلب
+  let my = await mine(U.cashier1);
+  assert.equal(my.today.length, 1);
+  assert.match(my.in, /^\d\d:\d\d$/);
+  assert.deepEqual(await attend(U.cashier1, false), {});
+  assert.deepEqual(await attend(U.cashier1, false), {});
+  my = await mine(U.cashier1);
+  assert.equal(my.in, null);
+  assert.ok(my.today[0].out);
+  assert.equal((await admin("select in_distance d from private.attendance"))[0].d, 120);
+
+  // العزل: المالك فقط، ومنشأته فقط
+  assert.deepEqual((await month()).find((e) => e.id === U.cashier1).rows.length, 1);
+  assert.ok(!(await month(U.otherOwner)).some((e) => [U.cashier1, U.cashier2].includes(e.id)));
+  await assert.rejects(month(U.cashier1), /not_allowed/);
+  for (const u of [U.cashier1, U.otherOwner]) {
+    await assert.rejects(shift(u, U.cashier1, "16:00", "00:00"), /not_allowed/);
+    await assert.rejects(fix(u, U.cashier1, null, today, "10:00", null), /not_allowed/);
+  }
+  for (const f of ["my_attendance()", "attend(true, 1, 1, 1)", "attendance_month(now()::date)"]) await assert.rejects(as(null, `select ${f}`, [], "anon"), denied);
+  for (const t of ["shifts", "attendance", "attendance_edits"]) await assert.rejects(as(U.owner, `select * from private.${t}`), denied);
+
+  // الدوام يعدي منتصف الليل، والتأخير والتصحيح
+  for (const [a, b, off] of [["16:00", null, []], ["16:00", "16:00", []], ["16:00", "23:00", [7]]]) await assert.rejects(shift(U.owner, U.cashier2, a, b, off), /bad_shift|check/);
+  const day = await plus(-3);
+  await shift(U.owner, U.cashier2, "16:00", "01:00", [5]);
+  await admin("update private.shifts set from_day = $2, off_days = '{}' where user_id = $1", [U.cashier2, await plus(-9)]);
+  await fix(U.owner, U.cashier2, null, day, "16:25", "01:10");
+  const of = async (d = day) => (await as(U.owner, "select attendance_month($1, $2) r", [d, U.cashier2]))[0].r[0].rows.filter((r) => r.day === d);
+  let [r] = await of();
+  assert.deepEqual([r.in, r.out, r.minutes, r.late, r.edits.length], ["16:25", "01:10", 525, 25, 1]);
+  await assert.rejects(fix(U.owner, U.cashier2, null, day, "23:00", "02:00"), /overlap/);
+  await assert.rejects(fix(U.owner, U.cashier2, r.id, null, "16:00", "15:59"), /bad_time/);
+  await assert.rejects(fix(U.owner, U.cashier2, null, await plus(1), "10:00", null), /bad_time/);
+  await assert.rejects(fix(U.owner, U.cashier2, r.id, null, "16:00", "23:00", " "), /bad_reason/);
+  await assert.rejects(fix(U.owner, U.cashier1, r.id, null, "16:00", "23:00"), /not_found/);
+  await fix(U.owner, U.cashier2, r.id, null, "15:50", "00:00", "الساعة غلط");
+  [r] = await of();
+  assert.deepEqual([r.in, r.out, r.minutes, r.late, r.edits[1].old_in, r.edits[1].old_out], ["15:50", "00:00", 490, 0, "16:25", "01:10"]);
+  await fix(U.owner, U.cashier2, r.id, null, null, null, "مكرر");
+  assert.equal((await of()).length, 0);
+  assert.equal((await admin("select count(*)::int n from private.attendance_edits where attendance_id = $1", [r.id]))[0].n, 3);
+
+  // تغيير الدوام يبدأ من اليوم
+  await shift(U.owner, U.cashier2, "10:00", "18:00");
+  assert.deepEqual((await admin("select (private.shift_of($1, $2)).starts::text a, (private.shift_of($1, $3)).starts::text b", [U.cashier2, day, today]))[0], { a: "16:00:00", b: "10:00:00" });
+
+  // دوام الفجر: الحضور 4:50 قبل دوام 5:00 يتبع يومه، و1:00 لدوام المسا تتبع اليوم السابق
+  const time = async (t) => (await admin("select to_char(private.at_time($1, $2, $3, $4) at time zone 'Asia/Riyadh', 'YYYY-MM-DD HH24:MI') t", [X.org, U.cashier2, day, t]))[0].t;
+  assert.equal(await time("01:00"), `${await plus(-2)} 01:00`);
+  await admin("update private.shifts set starts = '05:00', ends = '13:00' where user_id = $1", [U.cashier2]);
+  assert.equal(await time("04:50"), `${day} 04:50`);
+  assert.equal(await time("01:00"), `${await plus(-2)} 01:00`);
+
+  // نسي الانصراف: تسجيل قديم ما يمنع حضور اليوم
+  await admin("insert into private.attendance (org_id, branch_id, user_id, day, in_at) values ($1, $2, $3, $4, now() - interval '20 hours')", [X.org, X.b1, U.cashier1, await plus(-1)]);
+  assert.equal((await mine(U.cashier1)).in, null);
+  await attend(U.cashier1, true);
+  assert.ok((await mine(U.cashier1)).in);
+  await as(U.owner, "update branches set lat = null, lng = null where id = $1", [X.b1]);
+});

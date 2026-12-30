@@ -45,7 +45,7 @@ type Person = {
 };
 export type Me =
   | (Person & { role: "owner"; branch: null })
-  | (Person & { role: "cashier"; branch: { id: string; name: string } });
+  | (Person & { role: "cashier"; branch: { id: string; name: string; /** ناقص لين يتشغّل ملف الحضور */ lat?: number | null } });
 
 const claims = cache(async () => (await (await createClient()).auth.getClaims()).data?.claims ?? null);
 export const isSignedIn = async () => !!(await claims());
@@ -67,7 +67,7 @@ export const requireMe = cache(async (): Promise<Me> => {
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("*, org:organizations(*), branch:branches(id, name)")
+    .select("*, org:organizations(*), branch:branches(*)")
     .eq("user_id", auth.claims.sub)
     .maybeSingle();
   if (error) throw new Error(`تعذر قراءة حساب المستخدم: ${error.message}`);

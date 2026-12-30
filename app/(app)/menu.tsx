@@ -51,6 +51,7 @@ const entriesOf = ({ items, prep, admin }: Props): Entry[] => [
       { href: "/manage/cashiers", name: "الفريق والصلاحيات" },
     ],
   },
+  { name: "البصمة والحضور", icon: "clock", href: "/manage/attendance" },
   { name: "العملاء والولاء", icon: "people", href: "/manage/loyalty" },
   {
     name: "الإعدادات",

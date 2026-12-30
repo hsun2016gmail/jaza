@@ -4,10 +4,12 @@ import { redirect } from "next/navigation";
 import { createAdminClient, createLogin, deleteLogin, setPassword } from "@/lib/admin";
 import { requireOwner } from "@/lib/auth";
 import { isActivity } from "@/lib/activity";
+import { findPlace } from "@/lib/find-place";
 import { logError } from "@/lib/log-error";
 import { latinDigits, parsePrice } from "@/lib/money";
 import { parseChoices, type Choice } from "@/lib/options";
 import { PERMISSIONS, type Permission } from "@/lib/permissions";
+import { parsePlace } from "@/lib/place";
 import { savePhoto } from "@/lib/save-photo";
 import { createClient } from "@/lib/supabase";
 import type { FormState } from "./_ui/form";
@@ -57,10 +59,22 @@ export async function saveBranch(id: string | null, _: FormState, form: FormData
     camera.camera_offset_minutes = clock === "behind" ? -minutes : minutes;
   }
 
+  const spot: { lat?: number | null; lng?: number | null; geo_radius?: number } = {};
+  if (form.has("lat")) {
+    const link = text(form, "maps"); // لصق الرابط وضغط حفظ مباشرة
+    const place = link ? await findPlace(link) : text(form, "lat") ? parsePlace(`${text(form, "lat")},${text(form, "lng")}`) : null;
+    if (!place && (link || text(form, "lat"))) return fail("ما لقينا الموقع في رابط قوقل ماب. جرّب رابطاً ثانياً أو اضغط «أنا في الفرع الآن»");
+    spot.lat = place?.lat ?? null;
+    spot.lng = place?.lng ?? null;
+    const radius = Number(text(form, "radius") || 100);
+    if (!Number.isInteger(radius) || radius < 50 || radius > 1000) return fail("اختر المسافة المسموحة");
+    spot.geo_radius = radius;
+  }
+
   const db = await createClient();
   const error = problem(
     id
-      ? await db.from("branches").update({ name: named.name, active: form.has("active"), ...camera }).eq("id", id).select("id")
+      ? await db.from("branches").update({ name: named.name, active: form.has("active"), ...camera, ...spot }).eq("id", id).select("id")
       : await db.from("branches").insert({ org_id: me.org.id, name: named.name }).select("id"),
   );
   if (error) return fail(error);
@@ -174,9 +188,10 @@ export async function saveBarber(id: string | null, _: FormState, form: FormData
 function permissionsOf(form: FormData) {
   if (!form.has("permissions")) return {};
   const permissions = (Object.keys(PERMISSIONS) as Permission[]).filter((p) => form.has(`can_${p}`));
-  return permissions.some((p) => ["sell", "report", "expenses", "stock", "prep"].includes(p)) ? { permissions } : null;
+  // بدون أي صلاحية: موظف يسجّل حضوره فقط
+  return (!permissions.length && form.has("attendance")) || permissions.some((p) => ["sell", "report", "expenses", "stock", "prep"].includes(p)) ? { permissions } : null;
 }
-const NO_SCREEN = "اختر البيع أو التقرير أو المصاريف أو المخزون أو التحضير على الأقل، عشان يلقى الموظف شاشة يفتحها";
+const NO_SCREEN = "اختر البيع أو التقرير أو المصاريف أو المخزون أو التحضير مع هذه الصلاحيات، عشان يلقى الموظف شاشة يفتحها";
 
 export async function addCashier(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireOwner();

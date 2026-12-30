@@ -25,8 +25,9 @@ test("الصلاحيات: المالك يختار الدور، والموظف ي
   await page.getByRole("button", { name: "محاسب" }).click();
   await expect(page.getByLabel("تسجيل البيع")).not.toBeChecked();
   for (const p of ["التقرير وكل الإيصالات", "المصاريف"]) await page.getByLabel(p).uncheck();
+  await page.getByLabel("إعطاء خصم").check(); // صلاحية بدون شاشة
   await save();
-  await expect(page.getByText("اختر البيع أو التقرير أو المصاريف أو المخزون أو التحضير على الأقل")).toBeVisible();
+  await expect(page.getByText("اختر البيع أو التقرير أو المصاريف أو المخزون أو التحضير مع هذه الصلاحيات")).toBeVisible();
   await page.getByRole("button", { name: "محاسب" }).click();
   expect(await fits(page)).toBe(true);
   await save();
