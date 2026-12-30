@@ -1463,7 +1463,8 @@ test("البيجر: رابط لكل طلب، وتنبيه واحد لكل «جا
 test("الحضور: داخل نطاق الفرع فقط، والوقت من الخادم، والتصحيح للمالك ومحفوظ", async () => {
   const file = "../../supabase/migrations/20270108000000_attendance.sql";
   const later = "../../supabase/migrations/20270109000000_attendance_place.sql";
-  for (const f of [file, later, later]) await db.exec(read(f));
+  const breaks = "../../supabase/migrations/20270110000000_attendance_breaks.sql";
+  for (const f of [file, later, later, breaks, breaks]) await db.exec(read(f));
   const at = [24.7136, 46.6753];
   const attend = async (u, entering, [lat, lng] = at, accuracy = 20) => (await as(u, "select attend($1, $2, $3, $4) r", [entering, lat, lng, accuracy]))[0].r;
   const mine = async (u) => (await as(u, "select my_attendance() r"))[0].r;
@@ -1522,7 +1523,7 @@ test("الحضور: داخل نطاق الفرع فقط، والوقت من ال
     await assert.rejects(fix(u, U.cashier1, null, today, "10:00", null), /not_allowed/);
   }
   for (const f of ["my_attendance()", "attend(true, 1, 1, 1)", "attendance_month(now()::date)"]) await assert.rejects(as(null, `select ${f}`, [], "anon"), denied);
-  for (const t of ["shifts", "attendance", "attendance_edits", "attendance_refused"]) await assert.rejects(as(U.owner, `select * from private.${t}`), denied);
+  for (const t of ["shifts", "attendance", "attendance_edits", "attendance_refused", "attendance_breaks"]) await assert.rejects(as(U.owner, `select * from private.${t}`), denied);
 
   // الدوام يعدي منتصف الليل، والتأخير والتصحيح
   for (const [a, b, off] of [["16:00", null, []], ["16:00", "16:00", []], ["16:00", "23:00", [7]]]) await assert.rejects(shift(U.owner, U.cashier2, a, b, off), /bad_shift|check/);
@@ -1555,6 +1556,31 @@ test("الحضور: داخل نطاق الفرع فقط، والوقت من ال
   await admin("update private.shifts set starts = '05:00', ends = '13:00' where user_id = $1", [U.cashier2]);
   assert.equal(await time("04:50"), `${day} 04:50`);
   assert.equal(await time("01:00"), `${await plus(-2)} 01:00`);
+
+  // الخروج المؤقت: يطلع من أي مكان، ويرجع من الفرع فقط
+  const step = async (u, out, [lat, lng] = at, accuracy = 20) => (await as(u, "select step_out($1, $2, $3, $4) r", [out, lat, lng, accuracy]))[0].r;
+  const last = async () => (await mine(U.cashier1)).today.at(-1);
+  assert.deepEqual(await step(U.cashier1, true), { problem: "closed" });
+  await attend(U.cashier1, true);
+  assert.deepEqual(await step(U.cashier1, false), {}); // ما طلع أصلاً
+  assert.equal((await last()).breaks.length, 0);
+  assert.deepEqual(await step(U.cashier1, true, north(900)), {});
+  assert.deepEqual(await step(U.cashier1, true), {}); // ضغطتان
+  assert.ok((await mine(U.cashier1)).away);
+  assert.deepEqual((await last()).breaks.map((b) => [b.distance, b.back]), [[900, null]]);
+  assert.deepEqual(await step(U.cashier1, false, north(900)), { problem: "far", distance: 900 });
+  assert.equal((await step(U.cashier1, false, at, 300)).problem, "weak");
+  await admin("update private.attendance_breaks set out_at = now() - interval '30 minutes'");
+  assert.deepEqual(await step(U.cashier1, false), {});
+  assert.equal((await mine(U.cashier1)).away, null);
+  assert.equal((await month()).find((e) => e.id === U.cashier1).rows.at(-1).breaks[0].minutes, 30);
+  assert.deepEqual(await step(U.cashier1, true, [null, null], null), {}); // الموقع مقفل
+  await assert.rejects(step(U.cashier1, false, [null, null], null), /bad_place/);
+  await assert.rejects(step(U.cashier1, true, [1, null]), /bad_place/);
+  await attend(U.cashier1, false); // الانصراف يقفل الخروج
+  assert.deepEqual((await last()).breaks.map((b) => [b.distance, !!b.back]), [[900, true], [null, true]]);
+  await assert.rejects(step(U.owner, true), /not_allowed/);
+  await assert.rejects(as(null, "select step_out(true, 1, 1, 1)", [], "anon"), denied);
 
   // نسي الانصراف: تسجيل قديم ما يمنع حضور اليوم
   await admin("insert into private.attendance (org_id, branch_id, user_id, day, in_at) values ($1, $2, $3, $4, now() - interval '20 hours')", [X.org, X.b1, U.cashier1, await plus(-1)]);

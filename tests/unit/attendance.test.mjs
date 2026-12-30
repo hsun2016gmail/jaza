@@ -31,14 +31,14 @@ test("الحضور: الغياب والتأخير والساعات", () => {
   const e = {
     id: "1", name: "س", active: true, branch: "ف", place: true,
     shifts: [{ from: "2027-01-03", starts: "16:00", ends: "00:00", off: [5] }, { from: "2027-01-10", starts: null, ends: null, off: [] }],
-    rows: [row("2027-01-02"), row("2027-01-04", { late: 5 }), row("2027-01-05", { late: 20 }), row("2027-01-05", { late: 200, minutes: 60 }), row("2027-01-06", { out: null, minutes: null })],
+    rows: [row("2027-01-02"), row("2027-01-04", { late: 5, breaks: [{ minutes: 30 }, { minutes: null }] }), row("2027-01-05", { late: 20 }), row("2027-01-05", { late: 200, minutes: 60 }), row("2027-01-06", { out: null, minutes: null })],
   };
   const days = daysOf(e, "2027-01", "2027-01-12");
   assert.equal(days[0].day, "2027-01-12");
   const state = Object.fromEntries(days.map((d) => [d.day.slice(8), d.state]));
   // قبل تحديد الدوام وبعد توقيفه ما فيه غياب، والجمعة 8 راحة
   assert.deepEqual([state["01"], state["02"], state["03"], state["07"], state["08"], state["09"], state["11"]], ["none", "present", "absent", "absent", "off", "absent", "none"]);
-  assert.deepEqual(totalsOf(days), { present: 4, absent: 3, lateDays: 1, late: 20, minutes: 420 * 3 + 60, forgot: 1 });
+  assert.deepEqual(totalsOf(days), { present: 4, absent: 3, lateDays: 1, late: 20, minutes: 420 * 3 + 60, away: 30, forgot: 1 });
   assert.equal(daysOf(e, "2027-01", "2027-01-09")[0].state, "none"); // اليوم ما انتهى
   assert.equal(totalsOf(daysOf({ ...e, active: false }, "2027-01", "2027-01-12")).absent, 1);
   assert.deepEqual(["00:05", "12:00", "21:30"].map((t) => clock(t).replaceAll("\u00a0", " ")), ["12:05 ص", "12:00 م", "9:30 م"]);

@@ -5,13 +5,17 @@ export type Edit = { by: string; reason: string; old_in: string | null; old_out:
 /** من وين ضغط. المكان يختفي بعد 90 يوماً وتبقى المسافة */
 export type Spot = { distance: number; lat: number | null; lng: number | null };
 export type Refused = { id: number; day: string; time: string; entering: boolean; distance: number };
-export type Row = { /** الاثنان ناقصان قبل ملف المكان، وفاضيان إذا سجّله المالك */ in_at?: Spot | null; out_at?: Spot | null; id: string; day: string; in: string; out: string | null; here: boolean; minutes: number | null; late: number | null; edits: Edit[] | null };
+/** خروج مؤقت خلال الدوام */
+export type Break = { id: number; out: string; back: string | null; minutes: number | null; distance: number | null };
+export type Row = { /** ناقصة قبل ملف الخروج المؤقت */ breaks?: Break[]; /** الاثنان ناقصان قبل ملف المكان، وفاضيان إذا سجّله المالك */ in_at?: Spot | null; out_at?: Spot | null; id: string; day: string; in: string; out: string | null; here: boolean; minutes: number | null; late: number | null; edits: Edit[] | null };
 export type Employee = { id: string; name: string; active: boolean; branch: string; place: boolean; /** ناقصة قبل ملف المكان */ refused?: Refused[]; shifts: Shift[]; rows: Row[] };
 export type MyDay = {
   place: boolean;
   in: string | null;
+  /** وقت خروجه المؤقت إذا ما رجع. ناقص قبل ملف الخروج المؤقت */
+  away?: string | null;
   shift: { starts: string; ends: string; off: number[] } | null;
-  today: { id: string; in: string; out: string | null }[];
+  today: { id: string; in: string; out: string | null; breaks?: Break[] }[];
 };
 
 export const WEEK = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -53,6 +57,8 @@ export function totalsOf(days: Day[]) {
     lateDays: days.filter((d) => d.late).length,
     late: days.reduce((n, d) => n + d.late, 0),
     minutes: rows.reduce((n, r) => n + (r.minutes ?? 0), 0),
+    /** دقائق خارج المحل خلال الدوام، وما ننقصها من الساعات */
+    away: rows.reduce((n, r) => n + (r.breaks ?? []).reduce((m, b) => m + (b.minutes ?? 0), 0), 0),
     /** نسي يسجّل انصرافه، فساعاته ناقصة */
     forgot: rows.filter((r) => !r.out && !r.here).length,
   };
@@ -83,6 +89,8 @@ export function problemText(problem: string | undefined, distance?: number) {
       return "موقعك غير دقيق. فعّل «الموقع الدقيق» لهذا التطبيق من إعدادات الجوال، أو اقترب من الباب وجرّب مرة ثانية.";
     case "no_place":
       return "المالك ما حدد موقع الفرع للحين.";
+    case "closed":
+      return "دوامك مو مفتوح. سجّل حضورك أول.";
     case "not_in":
       return "ما فيه حضور مسجّل عشان تسجّل الانصراف.";
     default:

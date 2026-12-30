@@ -33,7 +33,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/manag
       <MonthNav path="/manage/attendance" month={month} max={today.slice(0, 7)} />
       {month === today.slice(0, 7) && staff.length > 0 && (
         <p role="status" className="mt-4 font-medium">
-          {inside.length ? `في الدوام الآن: ${inside.map((e) => e.name).join("، ")}` : "ما فيه أحد في الدوام الآن"}
+          {inside.length ? `في الدوام الآن: ${inside.map((e) => (e.rows.some((r) => r.here && r.breaks?.some((b) => !b.back)) ? `${e.name} (طالع مؤقتاً)` : e.name)).join("، ")}` : "ما فيه أحد في الدوام الآن"}
         </p>
       )}
       {staff.length === 0 && (
@@ -79,6 +79,7 @@ function Card({ e, month, today }: { e: Employee; month: string; today: string }
         <dl className="mt-3 rounded-xl bg-page px-3 py-2">
           <Line label="أيام الحضور" value={String(t.present)} />
           <Line label="الساعات" value={duration(t.minutes)} />
+          {t.away > 0 && <Line label="خارج المحل" value={duration(t.away)} />}
           <Line label="التأخير" value={t.lateDays ? `${duration(t.late)} في ${t.lateDays} يوم` : "لا يوجد"} />
           <Line label="الغياب" value={t.absent ? `${t.absent} يوم` : "لا يوجد"} />
           {!!e.refused?.length && <Line label="محاولات من خارج الفرع" value={String(e.refused.length)} />}

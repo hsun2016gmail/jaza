@@ -6,7 +6,7 @@ import { businessDay, formatDay } from "@/lib/day";
 import { createClient } from "@/lib/supabase";
 import { notReady } from "../accounts/data";
 import { NotReady } from "../accounts/_ui/parts";
-import { AttendButton } from "./button";
+import { AttendButtons } from "./button";
 
 export const metadata: Metadata = { title: "الحضور والانصراف" };
 
@@ -21,11 +21,11 @@ export default async function AttendPage() {
       <section className="rounded-2xl border border-line bg-white p-5 text-center">
         <h1 className="text-xl font-bold">الحضور والانصراف</h1>
         <p className="mt-1 text-muted">{formatDay(businessDay(new Date(), me.org.timezone, me.org.day_start_hour))}</p>
-        <p className="mt-4 text-2xl font-bold">{my.in ? `أنت في الدوام من ${clock(my.in)}` : "ما أنت في الدوام"}</p>
+        <p className="mt-4 text-2xl font-bold">{my.away ? `طالع مؤقتاً من ${clock(my.away)}` : my.in ? `أنت في الدوام من ${clock(my.in)}` : "ما أنت في الدوام"}</p>
         {my.shift && <p className="mt-1 text-muted">دوامك من {shiftText(my.shift)}</p>}
         {my.place ? (
           <>
-            <AttendButton inside={!!my.in} />
+            <AttendButtons kinds={my.away ? ["back"] : !my.in ? ["in"] : my.away === undefined ? ["out"] : ["away", "out"]} />
             <p className="mt-3 text-sm leading-6 text-muted">
               نقرأ موقعك لحظة الضغط فقط، ويظهر للمالك مكان تسجيلك وكم متراً تبعد عن {me.branch.name}. ما نتتبعك بعدها.
             </p>
@@ -43,6 +43,11 @@ export default async function AttendPage() {
             {my.today.map((r) => (
               <li key={r.id}>
                 حضور {clock(r.in)}، {r.out ? `انصراف ${clock(r.out)}` : "ما سجّلت انصراف"}
+                {r.breaks?.map((b) => (
+                  <span key={b.id} className="block text-sm text-muted">
+                    طلعت {clock(b.out)}، {b.back ? `رجعت ${clock(b.back)}` : "ما سجّلت رجوع"}
+                  </span>
+                ))}
               </li>
             ))}
           </ul>

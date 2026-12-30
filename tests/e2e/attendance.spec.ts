@@ -69,6 +69,19 @@ test("الحضور: موقع الفرع من قوقل ماب، والموظف ي
   await go(page, "البصمة والحضور");
   await expect(page.getByText("في الدوام الآن: سامي")).toBeVisible();
   expect(await fits(page)).toBe(true);
+  // يطلع ويرجع: الرجوع من الفرع فقط
+  await phone.getByRole("button", { name: "طالع مؤقتاً" }).click();
+  await expect(phone.getByText(/طالع مؤقتاً من/)).toBeVisible();
+  await expect(phone.getByRole("button", { name: "سجّل انصرافي" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("في الدوام الآن: سامي (طالع مؤقتاً)")).toBeVisible();
+  await context.setGeolocation({ ...SPOT, latitude: 24.72, accuracy: 10 });
+  await phone.getByRole("button", { name: "رجعت" }).click();
+  await expect(phone.getByText(/أنت بعيد عن الفرع/)).toBeVisible();
+  await context.setGeolocation({ ...SPOT, accuracy: 10 });
+  await phone.getByRole("button", { name: "رجعت" }).click();
+  await expect(phone.getByText("تم تسجيل رجوعك")).toBeVisible();
+  expect(await fits(phone)).toBe(true);
   await phone.getByRole("button", { name: "سجّل انصرافي" }).click();
   await expect(phone.getByText("تم تسجيل انصرافك")).toBeVisible();
   await expect(phone.getByText(/حضور .*، انصراف /)).toBeVisible();
@@ -77,6 +90,7 @@ test("الحضور: موقع الفرع من قوقل ماب، والموظف ي
   await page.getByRole("link", { name: /سامي/ }).click();
   await expect(page.getByRole("link", { name: "مكان الحضور على الخريطة" })).toHaveAttribute("href", /query=24\.7136,46\.6753$/);
   await expect(page.getByText(/الانصراف من داخل نطاق الفرع، يبعد 0/)).toBeVisible();
+  await expect(page.getByText(/طلع .* وهو يبعد 0\sمتر، رجع /)).toBeVisible();
   await page.getByText("محاولات من خارج الفرع: 1").click();
   await expect(page.getByText(/حضور من بُعد 7\d\d\sمتر/)).toBeVisible();
   expect(await fits(page)).toBe(true);

@@ -60,6 +60,7 @@ export default async function EmployeePage({ params, searchParams }: PageProps<"
       <dl className="mt-4 rounded-2xl border border-line bg-white px-4 py-3">
         <Line label="أيام الحضور" value={String(t.present)} />
         <Line label="الساعات" value={duration(t.minutes)} />
+        {t.away > 0 && <Line label="خارج المحل" value={duration(t.away)} />}
         <Line label="التأخير" value={t.lateDays ? `${duration(t.late)} في ${t.lateDays} يوم` : "لا يوجد"} />
         <Line label="الغياب" value={t.absent ? `${t.absent} يوم` : "لا يوجد"} />
         {t.forgot > 0 && <Line label="نسي الانصراف" value={`${t.forgot} مرة`} />}
@@ -98,6 +99,13 @@ export default async function EmployeePage({ params, searchParams }: PageProps<"
                     {r.minutes !== null && <span className="text-muted">، {duration(r.minutes)}</span>}
                   </p>
                   <Where name="الحضور" spot={r.in_at} />
+                  {r.breaks?.map((b) => (
+                    <p key={b.id} className="leading-7">
+                      طلع {clock(b.out)}
+                      {b.distance !== null && ` وهو يبعد ${far(b.distance)}`}،{" "}
+                      {b.back ? `رجع ${clock(b.back)}، ${duration(b.minutes!)}` : <span className="font-medium text-red-700">{r.here ? "للحين طالع" : "ما سجّل رجوعه"}</span>}
+                    </p>
+                  ))}
                   <Where name="الانصراف" spot={r.out_at} />
                   {r.edits?.map((x, i) => (
                     <p key={i} className="text-sm leading-6 text-muted">
