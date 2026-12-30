@@ -59,7 +59,7 @@ test("الحضور: موقع الفرع من قوقل ماب، والموظف ي
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ ...SPOT, latitude: 24.72, accuracy: 10 });
   await phone.getByRole("button", { name: "سجّل حضوري" }).click();
-  await expect(phone.getByText(/أنت بعيد عن الفرع 7\d\d متر/)).toBeVisible();
+  await expect(phone.getByText(/أنت بعيد عن الفرع 7\d\d\sمتر/)).toBeVisible();
   await context.setGeolocation({ ...SPOT, accuracy: 10 });
   await phone.getByRole("button", { name: "سجّل حضوري" }).click();
   await expect(phone.getByText("تم تسجيل حضورك")).toBeVisible();
@@ -75,6 +75,11 @@ test("الحضور: موقع الفرع من قوقل ماب، والموظف ي
 
   // تصحيح: يوم سابق ينضاف، والوقت القديم يبقى ظاهراً
   await page.getByRole("link", { name: /سامي/ }).click();
+  await expect(page.getByRole("link", { name: "مكان الحضور على الخريطة" })).toHaveAttribute("href", /query=24\.7136,46\.6753$/);
+  await expect(page.getByText(/الانصراف من داخل نطاق الفرع، يبعد 0/)).toBeVisible();
+  await page.getByText("محاولات من خارج الفرع: 1").click();
+  await expect(page.getByText(/حضور من بُعد 7\d\d\sمتر/)).toBeVisible();
+  expect(await fits(page)).toBe(true);
   await page.getByRole("button", { name: "أضف حضوراً ناقصاً" }).click();
   const yesterday = new Date(Date.now() - 26 * 3600_000).toISOString().slice(0, 10);
   await page.getByLabel("اليوم", { exact: true }).fill(yesterday);

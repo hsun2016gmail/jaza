@@ -1462,8 +1462,8 @@ test("البيجر: رابط لكل طلب، وتنبيه واحد لكل «جا
 
 test("الحضور: داخل نطاق الفرع فقط، والوقت من الخادم، والتصحيح للمالك ومحفوظ", async () => {
   const file = "../../supabase/migrations/20270108000000_attendance.sql";
-  await db.exec(read(file));
-  await db.exec(read(file));
+  const later = "../../supabase/migrations/20270109000000_attendance_place.sql";
+  for (const f of [file, later, later]) await db.exec(read(f));
   const at = [24.7136, 46.6753];
   const attend = async (u, entering, [lat, lng] = at, accuracy = 20) => (await as(u, "select attend($1, $2, $3, $4) r", [entering, lat, lng, accuracy]))[0].r;
   const mine = async (u) => (await as(u, "select my_attendance() r"))[0].r;
@@ -1502,8 +1502,19 @@ test("الحضور: داخل نطاق الفرع فقط، والوقت من ال
   assert.ok(my.today[0].out);
   assert.equal((await admin("select in_distance d from private.attendance"))[0].d, 120);
 
+  // من وين سجّل: المكان للمقبول، والمسافة فقط للمرفوض، والضغط المتكرر مرة
+  const seen = (await month()).find((e) => e.id === U.cashier1);
+  assert.deepEqual([seen.rows[0].in_at.distance, seen.rows[0].in_at.lng, seen.rows[0].out_at], [120, at[1], { distance: 0, lat: at[0], lng: at[1] }]);
+  assert.deepEqual(seen.refused.map((x) => [x.entering, x.distance]), [[true, 340]]);
+  assert.ok(!JSON.stringify(await mine(U.cashier1)).includes("distance"));
+  await admin("update private.attendance set day = day - 91 where user_id = $1", [U.cashier1]);
+  await attend(U.cashier1, false);
+  const old = (await admin("select in_lat, out_lng, in_distance from private.attendance where user_id = $1", [U.cashier1]))[0];
+  assert.deepEqual(old, { in_lat: null, out_lng: null, in_distance: 120 });
+  await admin("update private.attendance set day = day + 91 where user_id = $1", [U.cashier1]);
+
   // العزل: المالك فقط، ومنشأته فقط
-  assert.deepEqual((await month()).find((e) => e.id === U.cashier1).rows.length, 1);
+  assert.equal(seen.rows.length, 1);
   assert.ok(!(await month(U.otherOwner)).some((e) => [U.cashier1, U.cashier2].includes(e.id)));
   await assert.rejects(month(U.cashier1), /not_allowed/);
   for (const u of [U.cashier1, U.otherOwner]) {
@@ -1511,7 +1522,7 @@ test("الحضور: داخل نطاق الفرع فقط، والوقت من ال
     await assert.rejects(fix(u, U.cashier1, null, today, "10:00", null), /not_allowed/);
   }
   for (const f of ["my_attendance()", "attend(true, 1, 1, 1)", "attendance_month(now()::date)"]) await assert.rejects(as(null, `select ${f}`, [], "anon"), denied);
-  for (const t of ["shifts", "attendance", "attendance_edits"]) await assert.rejects(as(U.owner, `select * from private.${t}`), denied);
+  for (const t of ["shifts", "attendance", "attendance_edits", "attendance_refused"]) await assert.rejects(as(U.owner, `select * from private.${t}`), denied);
 
   // الدوام يعدي منتصف الليل، والتأخير والتصحيح
   for (const [a, b, off] of [["16:00", null, []], ["16:00", "16:00", []], ["16:00", "23:00", [7]]]) await assert.rejects(shift(U.owner, U.cashier2, a, b, off), /bad_shift|check/);

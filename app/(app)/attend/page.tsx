@@ -27,7 +27,7 @@ export default async function AttendPage() {
           <>
             <AttendButton inside={!!my.in} />
             <p className="mt-3 text-sm leading-6 text-muted">
-              نقرأ موقعك لحظة الضغط فقط، ونحفظ كم متراً تبعد عن {me.branch.name}. ما نتتبعك بعدها.
+              نقرأ موقعك لحظة الضغط فقط، ويظهر للمالك مكان تسجيلك وكم متراً تبعد عن {me.branch.name}. ما نتتبعك بعدها.
             </p>
           </>
         ) : (

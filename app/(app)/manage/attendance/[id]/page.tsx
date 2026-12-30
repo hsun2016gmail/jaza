@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { clock, daysOf, duration, shiftOn, totalsOf, WEEK } from "@/lib/attendance";
+import { clock, daysOf, duration, far, shiftOn, totalsOf, WEEK, type Spot } from "@/lib/attendance";
 import { formatDay } from "@/lib/day";
+import { mapLink } from "@/lib/place";
 import { monthParam, today as getToday } from "../../../accounts/data";
 import { Line, MonthNav, NotReady } from "../../../accounts/_ui/parts";
 import { Field } from "../../_ui/fields";
@@ -66,6 +67,19 @@ export default async function EmployeePage({ params, searchParams }: PageProps<"
       <div className="mt-3">
         <Fix user={e.id} label="أضف حضوراً ناقصاً" max={today} />
       </div>
+      {!!e.refused?.length && (
+        <details className="mt-2 rounded-2xl border border-line bg-white p-4">
+          <summary className="cursor-pointer font-bold">محاولات من خارج الفرع: {e.refused.length}</summary>
+          <p className="mt-2 text-sm leading-6 text-muted">ما انقبلت وما تنحسب حضوراً.</p>
+          <ul className="mt-1 grid gap-1">
+            {e.refused.map((x) => (
+              <li key={x.id}>
+                {formatDay(x.day)}، {clock(x.time)}: {x.entering ? "حضور" : "انصراف"} من بُعد {far(x.distance)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <ul className="mt-2 grid gap-2">
         {days
           .filter((d) => d.state !== "none")
@@ -83,6 +97,8 @@ export default async function EmployeePage({ params, searchParams }: PageProps<"
                     حضور {clock(r.in)}، {r.out ? `انصراف ${clock(r.out)}` : r.here ? "للحين في الدوام" : <span className="font-medium text-red-700">ما سجّل انصراف</span>}
                     {r.minutes !== null && <span className="text-muted">، {duration(r.minutes)}</span>}
                   </p>
+                  <Where name="الحضور" spot={r.in_at} />
+                  <Where name="الانصراف" spot={r.out_at} />
                   {r.edits?.map((x, i) => (
                     <p key={i} className="text-sm leading-6 text-muted">
                       {x.old_in ? `صححه ${x.by}، وكان ${clock(x.old_in)}${x.old_out ? ` إلى ${clock(x.old_out)}` : " بدون انصراف"}` : `أضافه ${x.by}`}. السبب: {x.reason}
@@ -96,5 +112,26 @@ export default async function EmployeePage({ params, searchParams }: PageProps<"
           ))}
       </ul>
     </div>
+  );
+}
+
+/** من وين ضغط الموظف: كم يبعد عن دبوس الفرع، ومكانه على خرائط قوقل */
+function Where({ name, spot }: { name: string; spot?: Spot | null }) {
+  if (!spot) return null;
+  return (
+    <p className="text-sm leading-6">
+      {name} من داخل نطاق الفرع، يبعد {far(spot.distance)}{" "}
+      {spot.lat !== null && spot.lng !== null && (
+        <a
+          href={mapLink({ lat: spot.lat, lng: spot.lng })}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`مكان ${name} على الخريطة`}
+          className="inline-grid min-h-11 place-items-center px-1 font-medium text-action underline"
+        >
+          شوف مكانه
+        </a>
+      )}
+    </p>
   );
 }

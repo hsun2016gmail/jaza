@@ -81,6 +81,7 @@ function Card({ e, month, today }: { e: Employee; month: string; today: string }
           <Line label="الساعات" value={duration(t.minutes)} />
           <Line label="التأخير" value={t.lateDays ? `${duration(t.late)} في ${t.lateDays} يوم` : "لا يوجد"} />
           <Line label="الغياب" value={t.absent ? `${t.absent} يوم` : "لا يوجد"} />
+          {!!e.refused?.length && <Line label="محاولات من خارج الفرع" value={String(e.refused.length)} />}
           {t.forgot > 0 && <Line label="نسي الانصراف" value={`${t.forgot} مرة`} />}
         </dl>
       </Link>

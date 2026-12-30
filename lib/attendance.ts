@@ -2,8 +2,11 @@ import { addDays } from "./day.ts";
 
 export type Shift = { from: string; starts: string | null; ends: string | null; off: number[] };
 export type Edit = { by: string; reason: string; old_in: string | null; old_out: string | null };
-export type Row = { id: string; day: string; in: string; out: string | null; here: boolean; minutes: number | null; late: number | null; edits: Edit[] | null };
-export type Employee = { id: string; name: string; active: boolean; branch: string; place: boolean; shifts: Shift[]; rows: Row[] };
+/** من وين ضغط. المكان يختفي بعد 90 يوماً وتبقى المسافة */
+export type Spot = { distance: number; lat: number | null; lng: number | null };
+export type Refused = { id: number; day: string; time: string; entering: boolean; distance: number };
+export type Row = { /** الاثنان ناقصان قبل ملف المكان، وفاضيان إذا سجّله المالك */ in_at?: Spot | null; out_at?: Spot | null; id: string; day: string; in: string; out: string | null; here: boolean; minutes: number | null; late: number | null; edits: Edit[] | null };
+export type Employee = { id: string; name: string; active: boolean; branch: string; place: boolean; /** ناقصة قبل ملف المكان */ refused?: Refused[]; shifts: Shift[]; rows: Row[] };
 export type MyDay = {
   place: boolean;
   in: string | null;
@@ -67,13 +70,15 @@ export function duration(minutes: number) {
 export const shiftText = (s: { starts: string | null; ends: string | null; off: number[] }) =>
   `${clock(s.starts!)} إلى ${clock(s.ends!)}${s.off.length ? `، الراحة: ${s.off.map((d) => WEEK[d]).join(" و")}` : ""}`;
 
+export const far = (meters: number) => (meters >= 1000 ? `${(meters / 1000).toFixed(1)}\u00a0كم` : `${meters}\u00a0متر`);
+
 /** رد قاعدة البيانات على زر الحضور */
 export function problemText(problem: string | undefined, distance?: number) {
   switch (problem) {
     case undefined:
       return "";
     case "far":
-      return `أنت بعيد عن الفرع ${distance! >= 1000 ? `${(distance! / 1000).toFixed(1)} كم` : `${distance} متر`}. سجّل لما توصل.`;
+      return `أنت بعيد عن الفرع ${far(distance!)}. سجّل لما توصل.`;
     case "weak":
       return "موقعك غير دقيق. فعّل «الموقع الدقيق» لهذا التطبيق من إعدادات الجوال، أو اقترب من الباب وجرّب مرة ثانية.";
     case "no_place":

@@ -43,7 +43,7 @@ test("الحضور: الغياب والتأخير والساعات", () => {
   assert.equal(totalsOf(daysOf({ ...e, active: false }, "2027-01", "2027-01-12")).absent, 1);
   assert.deepEqual(["00:05", "12:00", "21:30"].map((t) => clock(t).replaceAll("\u00a0", " ")), ["12:05 ص", "12:00 م", "9:30 م"]);
   assert.deepEqual([0, 45, 60, 125].map((n) => duration(n).replaceAll("\u00a0", " ")), ["0 د", "45 د", "1 س", "2 س و5 د"]);
-  assert.match(problemText("far", 340), /340 متر/);
-  assert.match(problemText("far", 12400), /12.4 كم/);
+  assert.match(problemText("far", 340), /340\u00a0متر/);
+  assert.match(problemText("far", 12400), /12.4\u00a0كم/);
   assert.equal(problemText(undefined), "");
 });
