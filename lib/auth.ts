@@ -44,10 +44,12 @@ export type Me =
   | (Person & { role: "owner"; branch: null })
   | (Person & { role: "cashier"; branch: { id: string; name: string } });
 
-export const isSignedIn = cache(async () => {
-  const supabase = await createClient();
-  return !!(await supabase.auth.getClaims()).data;
-});
+const claims = cache(async () => (await (await createClient()).auth.getClaims()).data?.claims ?? null);
+export const isSignedIn = async () => !!(await claims());
+/** رقم حساب الدخول، لموظف الإدارة اللي ما له منشأة. */
+export async function requireUserId() {
+  return (await claims())?.sub ?? redirect("/login");
+}
 
 /**
  * الشاشات تطلب بياناتها مع requireMe في نفس اللحظة (Promise.all) لأن كل رحلة لقاعدة البيانات لها وقت.

@@ -25,3 +25,32 @@ self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate" || event.request.method !== "GET") return;
   event.respondWith(fetch(event.request).catch(async () => (await caches.match(PAGE)) ?? Response.error()));
 });
+
+// إشعارات إدارة جازة. الآيفون يلغي الاشتراك إذا وصل إشعار وما انعرض، فنعرض شيئاً دائماً.
+self.addEventListener("push", (event) => {
+  let alert = {};
+  try {
+    alert = event.data.json();
+  } catch {}
+  const { title = "كاشير جازة", body = "عندك تنبيه جديد", url = "/hq", tag = "jaza" } = alert;
+  event.waitUntil(
+    self.registration.showNotification(title, { body, tag, renotify: true, icon: "/icon-192.png", lang: "ar", dir: "rtl", data: { url } }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url ?? "/hq", self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window" }).then(async ([open]) => {
+      if (!open) return self.clients.openWindow(target.href);
+      try {
+        await open.navigate(target.href);
+        await open.focus();
+      } catch {
+        await self.clients.openWindow(target.href); // بعض الأجهزة ما تسمح بتغيير صفحة مفتوحة
+      }
+    }),
+  );
+});

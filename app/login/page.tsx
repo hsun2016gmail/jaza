@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isSignedIn } from "@/lib/auth";
 import { Logo } from "../logo";
+import { ForgetDevice } from "./forget-device";
 import { LoginForm } from "./form";
 
 export const metadata: Metadata = { title: "تسجيل الدخول" };
@@ -19,6 +20,7 @@ export default async function LoginPage() {
         </div>
       </div>
       <LoginForm />
+      <ForgetDevice />
       <p className="text-center">
         ما عندك حساب؟{" "}
         <Link href="/signup" className="font-medium text-action underline">

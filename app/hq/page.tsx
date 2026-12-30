@@ -8,7 +8,9 @@ import { followUp, platformStats } from "@/lib/hq";
 import { whatsappLink } from "@/lib/whatsapp";
 import { NotReady } from "@/app/(app)/accounts/_ui/parts";
 import { today } from "@/app/(app)/accounts/data";
+import { pushPublicKey } from "@/lib/push";
 import { getHq } from "@/app/hq/data";
+import { Alerts } from "@/app/hq/alerts";
 import { TicketBadge } from "@/app/hq/issues/badge";
 
 export const metadata: Metadata = { title: "JAZA HQ" };
@@ -16,7 +18,7 @@ export const metadata: Metadata = { title: "JAZA HQ" };
 const card = "min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5";
 
 export default async function Overview() {
-  const [me, { ready, subscribers, payments, tickets }] = await Promise.all([requireHq(), getHq()]);
+  const [me, { ready, subscribers, payments, tickets }, pushKey] = await Promise.all([requireHq(), getHq(), pushPublicKey()]);
   const [billing, support] = [me.permissions.includes("billing"), me.permissions.includes("support")];
   if (!ready) return <NotReady />;
   const stats = platformStats(subscribers, payments, today());
@@ -29,6 +31,13 @@ export default async function Overview() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
       <h1 className="text-2xl font-bold lg:col-span-2">أهلاً {me.name}</h1>
+
+      {pushKey && (
+        <Alerts
+          publicKey={pushKey}
+          what={`يوصلك إشعار أول ما ${[me.permissions.includes("subscribers") && "يسجّل مشترك جديد", billing && "تتسجل دفعة", support && "تنفتح تذكرة أو يرد المشترك"].filter(Boolean).join("، أو ") || "يصير شي يخصك"}.`}
+        />
+      )}
 
       <section aria-labelledby="income" className="rounded-2xl bg-ink p-5 text-white lg:col-span-2">
         <h2 id="income" className="text-[#d8c9bf]">

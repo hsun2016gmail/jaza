@@ -2,9 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { createLogin, deleteLogin, setPassword, WEAK } from "@/lib/admin";
-import { requireHq } from "@/lib/auth";
+import { requireHq, requireUserId } from "@/lib/auth";
+import { alertLater } from "@/lib/push";
 import { isDay } from "@/lib/day";
-import { latinDigits, parsePrice } from "@/lib/money";
+import { formatPrice, latinDigits, parsePrice } from "@/lib/money";
 import { addPeriod, HQ_PERMISSIONS, parseCode, PRIORITIES, startOf, type HqPermission } from "@/lib/hq";
 import { UUID } from "@/lib/shop";
 import { createClient } from "@/lib/supabase";
@@ -121,6 +122,10 @@ export async function addPayment(id: string, _: FormState, form: FormData): Prom
     console.error("record_payment failed", error.code, error.message);
     return { error: "ما انحفظت الدفعة. اضغط حفظ مرة ثانية، وما راح تتكرر" };
   }
+  alertLater(
+    { title: `دفعة اشتراك من ${s.name}`, body: `${formatPrice(amount)}، المدة ${months === 1 ? "شهر" : months === 12 ? "سنة" : `${months} شهور`}`, url: `/hq/subscribers/${id}`, tag: request },
+    { permission: "billing", except: await requireUserId() }, // اللي سجّلها يدري عنها
+  );
   redirect(`/hq/subscribers/${id}`);
 }
 

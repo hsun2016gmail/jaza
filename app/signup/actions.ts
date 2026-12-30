@@ -5,7 +5,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createAdminClient, createLogin, deleteLogin, WEAK } from "@/lib/admin";
 import { parseCode } from "@/lib/hq";
-import { isActivity } from "@/lib/activity";
+import { ACTIVITIES, isActivity } from "@/lib/activity";
+import { alertLater } from "@/lib/push";
 import { createClient } from "@/lib/supabase";
 import { whatsappNumber } from "@/lib/whatsapp";
 import type { FormState } from "../(app)/manage/_ui/form";
@@ -59,6 +60,10 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   // النشاط يغيّر الكلمات فقط، ويقدر المالك يعدّله من الإعدادات، فما نلغي التسجيل لو فشل
   const chosen = await admin.from("organizations").update({ activity, sell_without_worker: activity === "cafe" }).eq("id", org);
   if (chosen.error) console.error("signup activity failed", chosen.error.code, chosen.error.message);
+  alertLater(
+    { title: "مشترك جديد سجّل", body: `${salon}، ${ACTIVITIES[activity].name}، ${owner}`, url: `/hq/subscribers/${org}`, tag: org },
+    { permission: "subscribers" },
+  );
   const code = parseCode(text(form, "ref"));
   if (code) {
     const referral = await admin.rpc("attach_referral", { p_org_id: org, p_code: code });

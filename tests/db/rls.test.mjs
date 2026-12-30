@@ -1323,3 +1323,36 @@ test("التذاكر: كل واحد تذاكره، والمحادثة والصو
   await as(U.owner, "select save_hq_member($1, 'ريم', $2, false)", [agent, ["support"]]); // الإيقاف يسري فوراً
   await assert.rejects(hq(), /not_allowed/);
 });
+
+test("الإشعارات: أجهزة الإدارة فقط، وكل واحد حسب صلاحيته، والمفاتيح للخادم وحده", async () => {
+  await db.exec(read("../../supabase/migrations/20270105000000_push.sql"));
+  const login = async (n) => (await admin("insert into auth.users (email) values ($1) returning id", [`${n}@jaza.test`]))[0].id;
+  const [agent, seller] = [await login("agent3"), await login("seller3")];
+  await as(U.owner, "select save_hq_member($1, 'دعم', $2, true)", [agent, ["support"]]);
+  await as(U.owner, "select save_hq_member($1, 'مبيعات', $2, true)", [seller, ["subscribers"]]);
+  const save = (u, name) => as(u, "select save_push_device($1, $2, $3)", [`https://web.push.apple.com/${name}`, "p".repeat(87), "a".repeat(22)]);
+  await save(U.owner, "owner");
+  await save(agent, "agent");
+  await save(agent, "agent");
+  await save(seller, "seller");
+  for (const u of [U.otherOwner, U.cashier1, U.stranger]) await assert.rejects(save(u, "x"), /not_allowed/);
+  await assert.rejects(as(U.owner, "select save_push_device('http://a', $1, $2)", ["p".repeat(87), "a".repeat(22)]), /check constraint/);
+
+  const to = async (p, except = null, only = null) => (await admin("select push_targets($1, $2, $3) t", [p, except, only]))[0].t.map((d) => d.endpoint.split("/").pop()).sort();
+  assert.deepEqual([await to("support"), await to("subscribers"), await to("billing"), await to("billing", U.owner), await to("any", null, agent)], [["agent", "owner"], ["owner", "seller"], ["owner"], [], ["agent"]]);
+  await as(seller, "select remove_push_device('https://web.push.apple.com/agent')"); // جهاز غيره
+  assert.deepEqual(await to("any", null, agent), ["agent"]);
+  await save(seller, "agent"); // نفس الجوال دخل بحساب ثاني
+  assert.deepEqual([await to("support"), await to("any", null, seller)], [["owner"], ["agent", "seller"]]);
+  await as(U.owner, "select save_hq_member($1, 'مبيعات', $2, false)", [seller, ["subscribers"]]);
+  assert.deepEqual(await to("subscribers"), ["owner"]);
+  for (let i = 0; i < 12; i++) await save(U.owner, `o${i}`);
+  assert.equal((await to("billing")).length, 10);
+
+  await admin("select push_keys('عام', 'سري')");
+  assert.deepEqual((await admin("select push_keys('ثاني', 'ثاني') k"))[0].k, { publicKey: "عام", privateKey: "سري" });
+  for (const sql of ["select push_keys()", "select push_targets('any')", "select drop_push_devices('{}')", "select * from private.push_keys", "select * from private.push_devices"]) {
+    await assert.rejects(as(U.owner, sql), denied, sql);
+    await assert.rejects(as(null, sql, [], "anon"), denied, sql);
+  }
+});

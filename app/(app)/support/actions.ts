@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireMe } from "@/lib/auth";
 import { TICKET_KINDS } from "@/lib/hq";
+import { alertLater } from "@/lib/push";
 import { UUID } from "@/lib/shop";
 import { createClient } from "@/lib/supabase";
 import type { FormState } from "../manage/_ui/form";
@@ -16,7 +17,7 @@ const ERRORS: Record<string, string> = {
 };
 
 export async function openTicket(_: FormState, form: FormData): Promise<FormState> {
-  await requireMe();
+  const me = await requireMe();
   const [kind, message, request, image] = read(form, "kind", "message", "request", "image");
   if (!Object.hasOwn(TICKET_KINDS, kind) || !UUID.test(request)) return { error: "حدّث الصفحة وحاول مرة ثانية" };
   if (message.length < 5) return { error: "اشرح المشكلة بكلمات أكثر" };
@@ -32,11 +33,16 @@ export async function openTicket(_: FormState, form: FormData): Promise<FormStat
     console.error("open_support failed", error.code, error.message);
     return { error: ERRORS[error.message] ?? FAILED };
   }
+  const stopped = kind === "problem" && form.has("stopped");
+  alertLater(
+    { title: `${stopped ? "تذكرة حرجة" : "تذكرة جديدة"} من ${me.org.name}`, body: message.slice(0, 150), url: `/hq/issues/${data}`, tag: data },
+    { permission: "support" },
+  );
   redirect(`/support/${data}`);
 }
 
 export async function replyTicket(id: string, _: FormState, form: FormData): Promise<FormState> {
-  await requireMe();
+  const me = await requireMe();
   const [message, request, image] = read(form, "message", "request", "image");
   if (!UUID.test(request)) return { error: "حدّث الصفحة وحاول مرة ثانية" };
   if (!message && !image) return { error: "اكتب رسالتك أو أرفق صورة" };
@@ -46,6 +52,7 @@ export async function replyTicket(id: string, _: FormState, form: FormData): Pro
     console.error("reply_support failed", error.code, error.message);
     return { error: ERRORS[error.message] ?? FAILED };
   }
+  alertLater({ title: `رد من ${me.org.name}`, body: message.slice(0, 150) || "أرسل صورة", url: `/hq/issues/${id}`, tag: id }, { permission: "support" });
   redirect(`/support/${id}`);
 }
 
