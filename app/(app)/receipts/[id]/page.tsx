@@ -8,11 +8,14 @@ import { cardText, isOn, pointsText, type Card } from "@/lib/loyalty";
 import { can } from "@/lib/permissions";
 import { formatPrice } from "@/lib/money";
 import { origin } from "@/lib/origin";
+import type { OrderPager } from "@/lib/pager";
 import { PAYMENTS, formatTime, type Sale } from "@/lib/sales";
 import { createClient } from "@/lib/supabase";
 import { linesOf, Paper, type Item } from "../../../receipt-paper";
+import { Qr } from "../../../qr";
 import { CameraTime, type Camera } from "../../report/camera";
 import { PrintButton } from "./print-button";
+import { ReadyButton } from "./ready-button";
 import { SendReceipt } from "./send";
 import { VoidForm } from "./void-form";
 
@@ -24,11 +27,12 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = await createClient();
-  const [site, me, { data, error }, customer] = await Promise.all([
+  const [site, me, { data, error }, customer, pager] = await Promise.all([
     origin(),
     requireMe(),
     db.from("sales").select("*, items:sale_items(*), branch:branches(*)").eq("id", id).maybeSingle(),
     db.rpc("sale_customer", { p_sale_id: id }).then((r) => (r.error ? null : (r.data as Card | null))), // ما فيه ولاء قبل ملفه
+    db.rpc("order_pager", { p_sale_id: id }).then((r) => (r.error ? null : (r.data as OrderPager | null))),
   ]);
   if (error) throw new Error(`تعذر قراءة الإيصال: ${error.message}`);
   if (!data) notFound(); // غير موجود، أو من فرع ما يحق للمستخدم يشوفه
@@ -42,6 +46,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const loyalty = customer && isOn(customer) && !sale.voided_at ? `${sale.points ? `كسبت ${pointsText(sale.points)}. ` : ""}${cardText(customer)}` : null;
 
   // النسخة الرقمية تشتغل بعد ملف بيانات المحل
+  const track = pager && !sale.voided_at ? `${site}/t/${pager.token}` : null;
   const link = me.org.logo_id === undefined ? null : `${site}/r/${sale.id}`;
 
   const sameDay = sale.business_day === businessDay(new Date(), me.org.timezone, me.org.day_start_hour);
@@ -62,6 +67,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
     `الدفع: ${PAYMENTS[sale.payment]}`,
     ...(sale.barber_name ? [`${words.the}: ${sale.barber_name}`] : []),
     ...(loyalty ? ["", loyalty, `بطاقتك: ${site}/c/${customer!.token}`] : []),
+    ...(track && !pager!.ready ? ["", `تابع طلبك: ${track}`] : []),
     ...(link ? ["", `الإيصال: ${link}`] : []),
   ].join("\n");
 
@@ -71,6 +77,20 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
         <p role="status" className="mb-4 rounded-2xl bg-green-800 p-4 text-center font-bold text-white print:hidden">
           تم تسجيل العملية
         </p>
+      )}
+      {track && (
+        <section aria-labelledby="pager" className="mb-4 rounded-2xl border border-line bg-white p-4 text-center print:hidden">
+          <h2 id="pager" className="font-bold">
+            بيجر العميل
+          </h2>
+          {!pager!.ready && (
+            <>
+              <p className="mt-1 text-muted">خلّ العميل يصوّر الرمز، ويوصله التنبيه لما يجهز طلبه.</p>
+              <Qr text={track} label="رمز متابعة الطلب" className="mx-auto mt-2 size-52" />
+            </>
+          )}
+          {can(me, "prep") && <ReadyButton id={sale.id} orderNo={sale.order_no ?? sale.receipt_no} ready={pager!.ready} />}
+        </section>
       )}
       <Paper org={me.org} sale={sale} loyalty={loyalty} cashier={sale.cashier_name} link={link} />
       <div className="mt-4 grid gap-2 print:hidden">

@@ -34,7 +34,7 @@ test("البحث يفهم أسئلة الناس بلهجتهم", () => {
     "نظام ولاء": "loyalty", "العميل يبغى يستبدل نقاطه": "loyalty-use", "لون البطاقة": "card", "احط شعار المحل": "shop", "فاتورة ضريبية زاتكا": "vat",
     "الطابعة ما تطبع": "receipt", "ارسل الايصال واتساب": "receipt", "النت مقطوع": "offline", "البيع متوقف": "stopped", "انتهى الاشتراك": "stopped",
     "اعطي خصم": "discount", "أقصى خصم للكاشير": "discount-limit", "تطبيق في الآيفون": "install", "اغير اسم المحل": "activity", "كاميرات المراقبة": "camera",
-    "كيف ابيع": "sell", "جرد المخزون": "stock-move",
+    "كيف ابيع": "sell", "ابغى جوال العميل يرن لما يجهز الطلب": "pager", "بيجر": "pager", "جرد المخزون": "stock-move",
   };
   const wrong = Object.entries(cases).map(([q, id]) => [q, id, searchGuide(cafe, q).map((a) => a.id)]).filter(([, id, got]) => !got.slice(0, 2).includes(id));
   assert.deepEqual(wrong, []);

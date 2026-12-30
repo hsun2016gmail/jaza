@@ -32,9 +32,9 @@ self.addEventListener("push", (event) => {
   try {
     alert = event.data.json();
   } catch {}
-  const { title = "كاشير جازة", body = "عندك تنبيه جديد", url = "/hq", tag = "jaza" } = alert;
+  const { title = "كاشير جازة", body = "عندك تنبيه جديد", url = "/hq", tag = "jaza", strong = false } = alert;
   event.waitUntil(
-    self.registration.showNotification(title, { body, tag, renotify: true, icon: "/icon-192.png", lang: "ar", dir: "rtl", data: { url } }),
+    self.registration.showNotification(title, { body, tag, renotify: true, ...(strong && { requireInteraction: true, vibrate: [400, 150, 400, 150, 800] }), icon: "/icon-192.png", lang: "ar", dir: "rtl", data: { url } }),
   );
 });
 

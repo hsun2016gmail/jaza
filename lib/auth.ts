@@ -38,6 +38,9 @@ type Person = {
     menu_on?: boolean;
     /** ناقصة لين يتشغّل ملف التحضير */
     prep_on?: boolean;
+    /** ناقصة لين يتشغّل ملف البيجر */
+    pager_on?: boolean;
+    pager_message?: string;
   } & Shop;
 };
 export type Me =

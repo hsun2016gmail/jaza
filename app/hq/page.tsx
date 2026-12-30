@@ -8,6 +8,8 @@ import { followUp, platformStats } from "@/lib/hq";
 import { whatsappLink } from "@/lib/whatsapp";
 import { NotReady } from "@/app/(app)/accounts/_ui/parts";
 import { today } from "@/app/(app)/accounts/data";
+import type { PagerNumbers } from "@/lib/pager";
+import { createClient } from "@/lib/supabase";
 import { pushPublicKey } from "@/lib/push";
 import { getHq } from "@/app/hq/data";
 import { Alerts } from "@/app/hq/alerts";
@@ -18,7 +20,12 @@ export const metadata: Metadata = { title: "JAZA HQ" };
 const card = "min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5";
 
 export default async function Overview() {
-  const [me, { ready, subscribers, payments, tickets }, pushKey] = await Promise.all([requireHq(), getHq(), pushPublicKey()]);
+  const [me, { ready, subscribers, payments, tickets }, pushKey, pagers] = await Promise.all([
+    requireHq(),
+    getHq(),
+    pushPublicKey(),
+    createClient().then((db) => db.rpc("hq_pager")),
+  ]);
   const [billing, support] = [me.permissions.includes("billing"), me.permissions.includes("support")];
   if (!ready) return <NotReady />;
   const stats = platformStats(subscribers, payments, today());
@@ -26,6 +33,8 @@ export default async function Overview() {
   const due = subscribers.map(followUp).filter((x) => x !== null);
   const open = tickets.filter((t) => !t.closed);
   const activities = Map.groupBy(subscribers, (s) => (isActivity(s.activity) ? ACTIVITIES[s.activity].name : "أخرى"));
+  const pager = ((pagers.data ?? []) as (PagerNumbers & { name: string; on: boolean })[]).toSorted((a, b) => b.orders - a.orders);
+  const pagerSum = (k: "sent" | "failed") => pager.reduce((n, p) => n + p[k], 0);
   const active = subscribers.filter((s) => s.sales_7).toSorted((a, b) => b.sales_7! - a.sales_7!).slice(0, 5);
 
   return (
@@ -174,6 +183,14 @@ export default async function Overview() {
         note="عدد العمليات فقط. مبالغ مبيعاتهم ما تظهر لك، مثل ما وعدناهم في صفحة الخصوصية."
         rows={active.map((s) => ({ name: s.name, value: s.sales_7!, side: `${s.sales_7} عملية` }))}
       />
+      {pager.length > 0 && (
+        <Bars
+          id="pager"
+          title="بيجر العملاء آخر 30 يوماً"
+          note={`المنشآت المفعّلة: ${pager.filter((p) => p.on).length}. طلبات وصلها إشعار: ${pagerSum("sent")}، وما انرسل إشعارها: ${pagerSum("failed")}.`}
+          rows={pager.slice(0, 5).map((p) => ({ name: p.name, value: p.orders, side: `${p.orders} طلب` }))}
+        />
+      )}
     </div>
   );
 }

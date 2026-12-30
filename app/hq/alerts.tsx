@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { canPush, subscribePush } from "@/lib/push-client";
 import { removeDevice, saveDevice, testAlert } from "./alerts-actions";
 
 type State = "loading" | "install" | "unsupported" | "off" | "on" | "denied";
 
 const button = "min-h-11 rounded-xl px-4 font-bold disabled:opacity-60";
-
-const bytes = (key: string) => Uint8Array.from(atob(key.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
 
 async function save(sub: PushSubscription) {
   const { keys } = sub.toJSON();
@@ -22,7 +21,7 @@ export function Alerts({ publicKey, what }: { publicKey: string; what: string })
 
   useEffect(() => {
     (async () => {
-      if (!("PushManager" in window) || !("Notification" in window) || !navigator.serviceWorker) {
+      if (!canPush()) {
         const apple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes("Mac") && navigator.maxTouchPoints > 1);
         return setState(apple ? "install" : "unsupported");
       }
@@ -44,8 +43,7 @@ export function Alerts({ publicKey, what }: { publicKey: string; what: string })
     run(async () => {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") return setState(permission === "denied" ? "denied" : "off");
-      const { pushManager } = await navigator.serviceWorker.ready;
-      const sub = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(publicKey) });
+      const { sub } = await subscribePush(publicKey);
       if (!(await save(sub))) {
         await sub.unsubscribe();
         throw new Error("save");

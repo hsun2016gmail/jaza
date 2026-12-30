@@ -1388,3 +1388,74 @@ test("سجل الأخطاء: كل واحد يكتب في سجل منشأته، �
   assert.equal((await errors(id)).length, 20);
   assert.equal((await errors(id))[0].message.length, 300);
 });
+
+test("البيجر: رابط لكل طلب، وتنبيه واحد لكل «جاهز»، وكل منشأة معزولة", async () => {
+  await db.exec(read("../../supabase/migrations/20270107000000_pager.sql"));
+  await db.exec(read("../../supabase/migrations/20270107000000_pager.sql"));
+  await as(U.owner, "update profiles set permissions = array['sell','prep','report'] where user_id = any ($1)", [[U.cashier1, U.cashier2]]);
+  await as(U.owner, "update organizations set prep_on = true, pager_on = false");
+  const pager = async (u, id) => (await as(u, "select order_pager($1) p", [id]))[0].p;
+  const view = async (token) => (await as(null, "select public_pager($1) v", [token], "anon"))[0].v;
+  const ready = (id, on = true) => as(U.cashier1, "select set_prep($1, $2)", [id, on]);
+  const claim = async (id) => (await admin("select claim_pager($1) c", [id]))[0].c;
+  const off = await sell(U.cashier1);
+  assert.equal(await pager(U.cashier1, off.id), null);
+  await ready(off.id);
+  assert.equal(await claim(off.id), null);
+
+  assert.equal((await as(U.cashier1, "update organizations set pager_on = true")).affected, 0);
+  await as(U.owner, "update organizations set pager_on = true, pager_message = 'حيّاك'");
+  const [one, two] = [await sell(U.cashier1), await sell(U.cashier1)];
+  const { token } = await pager(U.cashier1, one.id);
+  assert.match(token, /^[0-9a-f]{40}$/);
+  assert.equal((await pager(U.owner, one.id)).token, token);
+  for (const u of [U.cashier2, U.otherOwner, U.stranger]) assert.equal(await pager(u, one.id), null); // فرع ثاني ومنشأة ثانية
+  assert.equal((await admin("select count(*)::int n from private.pager_orders where token_hash = $1", [token]))[0].n, 0); // المحفوظ البصمة فقط
+
+  const other = (await pager(U.cashier1, two.id)).token;
+  const v = await view(token);
+  assert.deepEqual([v.order_no, v.status, v.message], [one.order_no, "waiting", "حيّاك"]);
+  assert.equal((await view(other)).ahead, v.ahead + 1);
+  for (const secret of ["total", "price", "payment", "cashier", one.id]) assert.ok(!JSON.stringify(v).includes(secret), secret);
+  for (const bad of ["", "x", "a".repeat(40), one.id]) assert.equal(await view(bad), null);
+  assert.equal((await as(null, "select receipt_pager($1) t", [one.id], "anon"))[0].t, token);
+
+  // الأجهزة: 3 لكل طلب، والتنبيه ما ينحجز قبل الجاهزية ولا يتكرر بعدها
+  const follow = async (t, name) => (await admin("select pager_subscribe($1, $2, $3, $4) ok", [t, `https://web.push.apple.com/${name}`, "p".repeat(87), "a".repeat(22)]))[0].ok;
+  assert.equal(await follow("a".repeat(40), "x"), false);
+  for (const n of ["1", "2", "3", "4"]) assert.equal(await follow(token, n), true);
+  assert.equal((await pager(U.cashier1, one.id)).devices, 3);
+  assert.equal(await claim(one.id), null);
+  await ready(one.id);
+  const c = await claim(one.id);
+  assert.deepEqual([c.devices.length, c.order_no, c.token], [3, one.order_no, token]);
+  assert.equal(await claim(one.id), null);
+  await ready(one.id);
+  assert.equal(await claim(one.id), null);
+  assert.equal((await view(token)).status, "ready");
+  await ready(one.id, false);
+  assert.equal(await claim(one.id), null);
+  await ready(one.id);
+  assert.equal((await claim(one.id)).devices.length, 3);
+  await admin("select pager_result($1, 2, 1)", [one.id]);
+
+  // الملغى ما ينبّه، والمنتهي ما يفتح وتنحذف أجهزته
+  await follow(other, "5");
+  await admin("update sales set voided_at = now(), voided_by = $2, voided_by_name = 'س', void_reason = 'غلط' where id = $1", [two.id, U.owner]);
+  await ready(two.id);
+  assert.equal(await claim(two.id), null);
+  assert.equal((await view(other)).status, "voided");
+  await admin("update private.pager_orders set expires_at = now() - interval '1 minute' where sale_id = $1", [one.id]);
+  assert.deepEqual([await view(token), await pager(U.owner, one.id), await follow(token, "6")], [null, null, false]);
+  await sell(U.cashier1);
+  assert.equal((await admin("select count(*)::int n from private.pager_devices where sale_id = $1", [one.id]))[0].n, 0);
+
+  assert.deepEqual((await as(U.owner, "select pager_stats() s"))[0].s, { orders: 3, opened: 2, sent: 1, failed: 0 });
+  await assert.rejects(as(U.cashier1, "select pager_stats()"), /not_allowed/);
+  assert.equal((await as(U.owner, "select hq_pager() h"))[0].h.length, 1);
+  await assert.rejects(as(U.otherOwner, "select hq_pager()"), /not_allowed/);
+  for (const sql of [`select claim_pager('${one.id}')`, `select pager_result('${one.id}', 1, 1)`, `select pager_subscribe('${token}', 'https://a', 'b', 'c')`, "select * from private.pager_key", "select * from private.pager_orders"]) {
+    await assert.rejects(as(U.owner, sql), denied, sql);
+    await assert.rejects(as(null, sql, [], "anon"), denied, sql);
+  }
+});

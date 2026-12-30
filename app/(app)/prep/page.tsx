@@ -60,10 +60,16 @@ export default async function PrepPage({ searchParams }: PageProps<"/prep">) {
         key={branch.id}
         branch={branch}
         first={data as PrepQueue}
+        pager={!!me.org.pager_on}
         api={{ ...supabaseEnv(), token: session.data.session?.access_token ?? "" }}
       />
+      {owner && me.org.pager_on !== undefined && (
+        <Link href="/prep/pager" className="mt-10 flex min-h-12 w-fit items-center gap-2 rounded-xl border border-line bg-white px-4 font-medium text-action">
+          بيجر العملاء: {me.org.pager_on ? "شغال" : "متوقف"}
+        </Link>
+      )}
       {owner && (
-        <form action={switchPrep.bind(null, false)} className="mt-10">
+        <form action={switchPrep.bind(null, false)} className="mt-3">
           <button className="min-h-11 rounded-xl border border-line bg-white px-4 font-medium text-muted">أوقف شاشة التحضير</button>
         </form>
       )}

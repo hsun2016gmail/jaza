@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { beep } from "@/lib/beep";
+import { notifiedText, type Notified } from "@/lib/pager";
 import { hasNew, LATE_MINUTES, waited, type PrepOrder, type PrepQueue } from "@/lib/prep";
 
 const EVERY = 5000;
@@ -9,15 +11,18 @@ const EVERY = 5000;
 type Props = {
   branch: { id: string; name: string };
   first: PrepQueue;
+  /** بيجر العملاء مفعّل: «جاهز» يمر على الخادم عشان يرسل التنبيه */
+  pager: boolean;
   api: { url: string; key: string; token: string };
 };
 
-export function Board({ branch, first, api: { url, key, token } }: Props) {
+export function Board({ branch, first, pager, api: { url, key, token } }: Props) {
   const router = useRouter();
   const [queue, setQueue] = useState(first);
   const [offline, setOffline] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState("");
+  const [told, setTold] = useState("");
   const [sound, setSound] = useState(false);
   const last = useRef(first);
   const turn = useRef(0); // رد قديم وصل متأخراً ما يمسح الأحدث
@@ -97,12 +102,20 @@ export function Board({ branch, first, api: { url, key, token } }: Props) {
     };
   }, []);
 
-  async function mark(id: string, ready: boolean) {
+  async function markReady(o: PrepOrder) {
+    if (!pager || o.voided) return call("set_prep", { p_sale_id: o.id, p_ready: true });
+    const r = await fetch("/prep/ready", { method: "POST", body: o.id, signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) throw new Error(`ready: ${r.status}`);
+    setTold(notifiedText(o.order_no, (await r.json()) as Notified));
+  }
+
+  async function mark(id: string, work: () => Promise<unknown>) {
     setBusy(id);
     setFailed(false);
+    setTold("");
     turn.current++;
     try {
-      await call("set_prep", { p_sale_id: id, p_ready: ready });
+      await work();
       await load();
     } catch {
       setFailed(true);
@@ -146,12 +159,17 @@ export function Board({ branch, first, api: { url, key, token } }: Props) {
           ما انحفظ التغيير. اضغط مرة ثانية.
         </p>
       )}
+      {told && (
+        <p role="status" className="mt-3 rounded-xl border border-line bg-white p-3 font-medium">
+          {told}
+        </p>
+      )}
       {queue.waiting.length === 0 && (
         <p className="mt-6 rounded-2xl border border-line bg-white p-8 text-center text-lg text-muted">ما فيه طلبات تنتظر. الجديد يظهر هنا لحاله.</p>
       )}
       <ul aria-label="الطلبات المنتظرة" className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {queue.waiting.map((o) => (
-          <Order key={o.id} order={o} busy={busy === o.id} onDone={() => mark(o.id, true)} />
+          <Order key={o.id} order={o} busy={busy === o.id} onDone={() => mark(o.id, () => markReady(o))} />
         ))}
       </ul>
       {queue.ready.length > 0 && (
@@ -167,7 +185,7 @@ export function Board({ branch, first, api: { url, key, token } }: Props) {
                   type="button"
                   aria-label={`رجّع طلب ${o.order_no} للتحضير`}
                   disabled={busy === o.id}
-                  onClick={() => mark(o.id, false)}
+                  onClick={() => mark(o.id, () => call("set_prep", { p_sale_id: o.id, p_ready: false }))}
                   className="min-h-11 px-3 text-sm font-medium text-action disabled:opacity-50"
                 >
                   رجّعه
@@ -215,19 +233,4 @@ function Order({ order: o, busy, onDone }: { order: PrepOrder; busy: boolean; on
       </button>
     </li>
   );
-}
-
-function beep(ctx: AudioContext | null) {
-  if (!ctx) return;
-  for (const [at, hz] of [[0, 880], [0.18, 1175]]) {
-    const tone = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const t = ctx.currentTime + at;
-    tone.frequency.value = hz;
-    gain.gain.setValueAtTime(0.35, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-    tone.connect(gain).connect(ctx.destination);
-    tone.start(t);
-    tone.stop(t + 0.3);
-  }
 }

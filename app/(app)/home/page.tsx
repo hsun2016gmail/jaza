@@ -55,6 +55,7 @@ export default async function HomePage() {
 
   const unused = [
     words.orders && me.org.prep_on === false && { name: "شاشة التحضير", text: "الطلب يظهر للباريستا أول ما يسجله الكاشير", href: "/prep" },
+    me.org.pager_on === false && me.org.prep_on && { name: "بيجر العملاء", text: "جوال العميل ينبّهه لما يجهز طلبه", href: "/prep/pager" },
     me.org.menu_on === false && { name: "المنيو الرقمي", text: "باركود يفتح قائمتك بالصور والأسعار في جوال العميل", href: "/manage/menu" },
     stock?.length === 0 && { name: "المخزون", text: "كل بيعة تنقص مكوناتها، وننبهك قبل ما يخلص الصنف", href: "/stock" },
     me.org.logo_id === null && { name: "شعارك وبيانات المحل", text: "الشعار والسجل التجاري وأرقام التواصل على كل إيصال", href: "/manage/shop" },

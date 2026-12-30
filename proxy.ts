@@ -4,8 +4,8 @@ import { supabaseEnv } from "@/lib/env";
 
 /** تفتح بدون دخول */
 const PUBLIC = ["/", "/login", "/signup", "/terms"];
-/** يفتحها العميل من رابطه: بطاقة الولاء والإيصال والمنيو وصفحة المسوّق والشعار والصور */
-const PUBLIC_PATHS = /^\/(c|r|m|p|logo|photo)\/[^/]+$/;
+/** يفتحها العميل من رابطه: بطاقة الولاء والإيصال ومتابعة الطلب والمنيو وصفحة المسوّق والشعار والصور */
+const PUBLIC_PATHS = /^\/(c|r|m|p|t|logo|photo)\/[^/]+$/;
 
 /** يجدد الجلسة مع كل طلب، ويحوّل غير المسجل لصفحة الدخول. الصلاحيات الفعلية في قاعدة البيانات. */
 export async function proxy(request: NextRequest) {
