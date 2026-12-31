@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireCan } from "@/lib/auth";
 import { logError } from "@/lib/log-error";
 import { canReadSheets, readSheet } from "@/lib/read-sheet";
-import { parseAmounts, type SheetRead } from "@/lib/sheet";
+import { formLines, type SheetRead } from "@/lib/sheet";
 import { UUID } from "@/lib/shop";
 import { STOPPED } from "@/lib/subscription";
 import { createClient } from "@/lib/supabase";
@@ -42,14 +42,8 @@ const MESSAGES: Record<string, string> = {
 
 export async function saveSheet(branch: string, _: FormState, form: FormData): Promise<FormState> {
   await requireCan("sell");
-  const lines: [string, number][] = [];
-  for (const kind of ["card", "cash", "transfer"]) {
-    const { amounts, bad } = parseAmounts(String(form.get(kind) ?? ""));
-    if (bad) return { error: `«${bad.slice(0, 20)}» مو مبلغ صحيح. اكتب أرقاماً وبينها مسافة` };
-    lines.push(...amounts.map((a): [string, number] => [kind, a]));
-  }
-  if (!lines.length) return { error: "اكتب مبلغاً واحداً على الأقل" };
-  if (lines.length > 100) return { error: "الورقة فيها أكثر من 100 مبلغ. قسّمها على مرتين" };
+  const lines = formLines(form);
+  if (typeof lines === "string") return { error: lines };
   const [barber, request] = [String(form.get("barber") ?? ""), String(form.get("request") ?? "")];
   if (!UUID.test(barber)) return { error: "اختر مبيعات مين" };
   if (!UUID.test(request)) return { error: "حدّث الصفحة وحاول مرة ثانية" };

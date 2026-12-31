@@ -19,6 +19,10 @@ export default defineConfig({
       // البوابة المحلية ترد بقراءة ثابتة بدل Claude
       ANTHROPIC_API_KEY: "local",
       ANTHROPIC_BASE_URL: "http://localhost:54321",
+      WHATSAPP_API: "http://localhost:54321/graph",
+      WHATSAPP_TOKEN: "local",
+      WHATSAPP_APP_SECRET: "local-secret",
+      WHATSAPP_VERIFY_TOKEN: "local-verify",
     },
   },
 });

@@ -2,6 +2,8 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { checkRead, type SheetRead } from "./sheet";
 
+export type ImageType = "image/jpeg" | "image/png" | "image/webp";
+
 /** المفتاح في إعدادات الموقع فقط. بدونه تبقى كتابة المبالغ باليد. */
 export const canReadSheets = () => !!process.env.ANTHROPIC_API_KEY;
 
@@ -42,7 +44,7 @@ const SCHEMA = {
 };
 
 /** يقرأ مبالغ الورقة. null = الصورة ما تنقرأ. ويرمي خطأ إذا تعطلت الخدمة. */
-export async function readSheet(jpeg: string): Promise<SheetRead | null> {
+export async function readSheet(image: string, type: ImageType = "image/jpeg"): Promise<SheetRead | null> {
   // خادم الموقع يقطع الطلب الطويل، فنوقف قبله ونطلب الكتابة باليد
   const client = new Anthropic({ timeout: 24_000, maxRetries: 0 });
   const response = await client.beta.messages.create({
@@ -55,7 +57,7 @@ export async function readSheet(jpeg: string): Promise<SheetRead | null> {
       {
         role: "user",
         content: [
-          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: jpeg } },
+          { type: "image", source: { type: "base64", media_type: type, data: image } },
           { type: "text", text: PROMPT },
         ],
       },

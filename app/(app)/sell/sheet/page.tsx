@@ -88,6 +88,12 @@ export default async function SheetPage({ searchParams }: PageProps<"/sell/sheet
           </ul>
         </section>
       )}
+      {me.role === "owner" && (
+        <Link href="/sell/sheet/whatsapp" className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-line bg-white px-4 font-bold text-action">
+          مبيعات الواتساب
+          <span className="text-sm font-normal text-muted">مراجعة وربط الأرقام</span>
+        </Link>
+      )}
       <Link href={`/sell?branch=${branch.id}`} className="mt-4 grid min-h-11 place-items-center font-medium text-action">
         رجوع للبيع
       </Link>

@@ -56,6 +56,19 @@ async function until(name, check) {
 const sql = (...args) =>
   execFileSync(join(PG, "psql"), ["-h", "127.0.0.1", "-p", DB, "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+/** بديل محلي لخادم واتساب: صورة ثابتة، ويحفظ الردود عشان الاختبار يقرأها من /graph/sent. */
+const sent = [];
+function whatsapp(req, res) {
+  const json = (o) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(o));
+  if (req.url === "/graph/sent") return json(sent);
+  if (req.headers.authorization !== "Bearer local") return res.writeHead(401).end();
+  if (req.url === "/graph/file") return res.writeHead(200, { "content-type": "image/jpeg" }).end(Buffer.from("/9j/4AAQSkZJRg==", "base64"));
+  if (req.method === "GET") return json({ url: `http://localhost:${GATEWAY}/graph/file`, mime_type: "image/jpeg", file_size: 10 });
+  let body = "";
+  req.on("data", (d) => (body += d));
+  req.on("end", () => (sent.push(JSON.parse(body)), json({ messages: [{ id: "wamid.reply" }] })));
+}
+
 /** رد ثابت بدل Claude لاختبار ورقة اليومية: ورقة حقيقية فيها 9 شبكة وواحد كاش. */
 function sheetReply({ messages }) {
   const { source } = messages[0].content.find((c) => c.type === "image");
@@ -134,6 +147,7 @@ try {
   // بوابة بنفس روابط Supabase: ترفض أي طلب بدون مفتاح، وتعطي المفتاح السري دور service_role
   http
     .createServer((req, res) => {
+      if (req.url.startsWith("/graph/")) return whatsapp(req, res);
       if (req.url.startsWith("/v1/messages")) {
         let body = "";
         req.on("data", (d) => (body += d));

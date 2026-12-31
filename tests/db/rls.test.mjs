@@ -1737,3 +1737,98 @@ test("ورقة اليومية: كل مبلغ عملية، وما تتكرر، و
   assert.deepEqual([reads[29], reads[30]], [true, false]);
   for (const q of ["select begin_sheet_read(null)", "select branch_sheets(null)", "select void_sheet(null, '')"]) await assert.rejects(as(null, q, [], "anon"), denied);
 });
+
+test("مبيعات الواتساب: تنضاف مرة، والأحدث يحل محل الأقدم، والمختلف ينتظر المالك", async () => {
+  const file = read("../../supabase/migrations/20270113000000_sheet_whatsapp.sql");
+  await db.exec(file);
+  await db.exec(file); // آمن مرتين
+  const people = {};
+  for (const n of ["boss", "worker", "rival"]) [{ id: people[n] }] = await admin("insert into auth.users (email) values ($1) returning id", [`wa-${n}@example.com`]);
+  const [{ id: org }] = await admin("select private.setup_organization('wa-boss@example.com', 'واتس', 'المالك', array['فرع']) id");
+  const [{ id: org2 }] = await admin("select private.setup_organization('wa-rival@example.com', 'غيره', 'ثاني', array['فرعه']) id");
+  await admin("update organizations set sheet_on = true where id = any ($1)", [[org, org2]]);
+  const [{ id: branch }] = await admin("select id from branches where org_id = $1", [org]);
+  await admin("insert into profiles (user_id, org_id, role, branch_id, name) values ($1, $2, 'cashier', $3, 'كاشير')", [people.worker, org, branch]);
+  const [{ id: barber }] = await admin("insert into barbers (org_id, branch_id, name) values ($1, $2, 'عامر') returning id", [org, branch]);
+  const [{ id: barber2 }] = await admin("insert into barbers (org_id, branch_id, name) select $1, id, 'منافس' from branches where org_id = $1 returning id", [org2]);
+  const server = (sql, args) => as(null, sql, args, "service_role").then((r) => r[0]?.d);
+  const open = (o = {}) => server("select open_sheet_photo($1, $2, $3, $4, $5) d", [o.key ?? randomUUID(), o.phone === undefined ? "966500000071" : o.phone, o.user ?? null, o.yesterday ?? false, o.at ?? new Date().toISOString()]);
+  const finish = (id, lines, photo = "/9j/4AAQ") => server("select finish_sheet_photo($1, $2, 'image/jpeg', $3, $4) d", [id, photo, JSON.stringify({ amounts: [] }), JSON.stringify(lines)]);
+  const send = async (lines, o) => finish((await open(o)).id, lines);
+  const live = () => admin("select payment::text p, total, cashier_name c, voided_at is not null v from sales where org_id = $1 and voided_at is null order by receipt_no", [org]);
+  const boss = (sql, args = []) => as(people.boss, sql, args).then((r) => r[0]?.d);
+  const photos = () => boss("select sheet_photos() d");
+  const review = (id, lines, o = {}) => as(o.as ?? people.boss, "select review_sheet_photo($1, coalesce($2::date, private_day.d), $3, $4) from (select (sheet_photos() -> 'photos' -> 0 ->> 'day')::date d) private_day", [id, o.day ?? null, JSON.stringify(lines), o.replace ?? false]);
+  const last = async () => (await photos()).photos[0];
+
+  // الربط للمالك فقط، والرقم لشخص واحد
+  await assert.rejects(as(people.worker, "select link_sheet_phone($1, '966500000071')", [barber]), /not_allowed/);
+  await assert.rejects(as(people.worker, "select sheet_photos()"), /not_allowed/);
+  await assert.rejects(boss("select link_sheet_phone($1, '0500')", [barber]), /bad_phone/);
+  await assert.rejects(boss("select link_sheet_phone($1, '966500000071')", [barber2]), /not_allowed/);
+  await boss("select link_sheet_phone($1, '966500000071')", [barber]);
+  await assert.rejects(as(people.rival, "select link_sheet_phone($1, '966500000071')", [barber2]), /phone_used/);
+
+  // رقم غير مربوط: رد واحد وبدون أي تسجيل
+  assert.deepEqual(await open({ phone: "966500000099" }), { unknown: true });
+  assert.equal(await open({ phone: "966500000099" }), null);
+
+  const key = randomUUID();
+  const first = await open({ key, user: "SA.abc" });
+  assert.deepEqual([first.barber, first.owner, first.allowed], ["عامر", people.boss, true]);
+  assert.equal(await open({ key }), null); // واتساب يعيد نفس الرسالة
+  assert.equal((await finish(first.id, [["card", 1000], ["card", 1500], ["cash", 1500]])).state, "added");
+  await assert.rejects(finish(first.id, [["card", 1000]]), /not_allowed/);
+  assert.deepEqual((await live()).map((s) => [s.p, s.total, s.c]), [["card", 1000, "واتساب"], ["card", 1500, "واتساب"], ["cash", 1500, "واتساب"]]);
+
+  // أخفى رقمه: ينعرف بالمعرّف. ونفس الورقة مكررة
+  assert.equal((await send([["cash", 1500], ["card", 1500], ["card", 1000]], { phone: null, user: "SA.abc" })).state, "duplicate");
+  // نفس الورقة بعد ما زادت
+  assert.deepEqual(await send([["card", 1000], ["card", 1500], ["card", 4000], ["cash", 1500]]).then((r) => [r.state, r.replaced]), ["added", true]);
+  assert.equal((await live()).length, 4);
+  // ورقة مختلفة تنتظر، وما تغيّر شيئاً
+  assert.equal((await send([["card", 9000]])).state, "review");
+  assert.equal((await live()).length, 4);
+  let p = await last();
+  assert.deepEqual([p.state, p.reviewed, p.total], ["review", false, 0]);
+  const detail = await boss("select sheet_photo($1) d", [p.id]);
+  assert.deepEqual([detail.photo, detail.lines, detail.others, detail.live], ["/9j/4AAQ", null, 8000, 0]);
+  assert.equal(await as(people.rival, "select sheet_photo($1) d", [p.id]).then((r) => r[0].d), null);
+  await assert.rejects(review(p.id, [["card", 9000]], { as: people.rival }), /not_allowed/);
+
+  // المالك يعتمدها بدل السابقة، ثم يصحّحها، ثم يشيلها
+  await review(p.id, [["card", 9000]], { replace: true });
+  assert.deepEqual((await live()).map((s) => [s.p, s.total]), [["card", 9000]]);
+  await review(p.id, [["card", 9500], ["cash", 500]]);
+  assert.deepEqual((await live()).map((s) => [s.p, s.total, s.c]), [["card", 9500, "المالك"], ["cash", 500, "المالك"]]);
+  const before = await admin("select count(*)::int n from sales where org_id = $1", [org]);
+  await review(p.id, [["cash", 500], ["card", 9500]]); // بدون تغيير: مراجعة فقط
+  assert.deepEqual(await admin("select count(*)::int n from sales where org_id = $1", [org]), before);
+  p = await last();
+  assert.deepEqual([p.state, p.reviewed, p.total], ["added", true, 10000]);
+  await review(p.id, []);
+  assert.equal((await live()).length, 0);
+  assert.equal((await last()).state, "dismissed");
+
+  // ما انقرت، وأمس، والاشتراك المنتهي، والحد اليومي
+  assert.equal((await send([])).state, "failed");
+  await review((await last()).id, [["cash", 700]]);
+  assert.equal((await last()).total, 700);
+  const y = await send([["cash", 800]], { yesterday: true });
+  assert.equal((await admin("select (private.business_day($1, now()) - $2::date) n", [org, y.day]))[0].n, 1);
+  await admin("update organizations set trial_last_day = current_date - 60 where id = $1", [org]);
+  assert.equal((await send([["cash", 700], ["cash", 900]])).state, "review");
+  await admin("update organizations set trial_last_day = null where id = $1", [org]);
+  await admin("update private.sheet_reads set n = 30 where org_id = $1", [org]);
+  assert.equal((await open()).allowed, false);
+  await admin("update private.sheet_inbox set created_at = now() - interval '31 days' where org_id = $1", [org]);
+  await open({ phone: "966500000098" });
+  assert.equal((await admin("select count(photo)::int n from private.sheet_inbox where org_id = $1", [org]))[0].n, 0); // الصور تنحذف
+
+  // فك الربط، والإغلاق على غير الخادم
+  await boss("select link_sheet_phone($1, null)", [barber]);
+  assert.deepEqual(await open(), { unknown: true });
+  for (const role of ["anon", "authenticated"])
+    for (const q of ["select open_sheet_photo('x', null, null, false, now())", "select finish_sheet_photo(null, null, null, null, null)"]) await assert.rejects(as(null, q, [], role), denied);
+  for (const q of ["select sheet_photos()", "select sheet_photo(null)", "select link_sheet_phone(null, null)", "select review_sheet_photo(null, null, null, false)"]) await assert.rejects(as(null, q, [], "anon"), denied);
+});
