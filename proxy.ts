@@ -2,8 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "@/lib/env";
 
-/** تفتح بدون دخول. /whatsapp يتأكد بنفسه من توقيع الرسالة */
-const PUBLIC = ["/", "/login", "/signup", "/terms", "/forgot", "/reset", "/whatsapp"];
+/** تفتح بدون دخول. /whatsapp يتأكد بنفسه من توقيع الرسالة، و/remind ما يقرأ ولا يرجع شيئاً */
+const PUBLIC = ["/", "/login", "/signup", "/terms", "/forgot", "/reset", "/whatsapp", "/remind"];
 /** يفتحها العميل من رابطه: بطاقة الولاء والإيصال ومتابعة الطلب والمنيو وصفحة المسوّق والشعار والصور */
 const PUBLIC_PATHS = /^\/(c|r|m|p|t|logo|photo)\/[^/]+$/;
 

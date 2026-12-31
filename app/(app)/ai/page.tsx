@@ -12,7 +12,10 @@ import { formatPrice } from "@/lib/money";
 import { shortages } from "@/lib/stock";
 import { money } from "../accounts/_ui/parts";
 import { Icon } from "../icons";
+import { readDebts } from "../debts/data";
+import { isDue, readReminders } from "../reminders/data";
 import { readStock } from "../stock/data";
+import { readTasks, whoOf } from "../tasks/data";
 
 export const metadata: Metadata = { title: "JAZA AI" };
 
@@ -141,16 +144,22 @@ async function Overview({ me }: { me: Me }) {
   const now = new Date();
   const today = businessDay(now, me.org.timezone, me.org.day_start_hour);
   const last = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
-  const [sales, expenses, month, lastMonth, stock, branches] = await Promise.all([
+  const [sales, expenses, month, lastMonth, stock, branches, tasks, debts, reminders] = await Promise.all([
     salesIn({ from: addDays(today, -28), to: today }),
     expensesIn({ from: addDays(today, -59), to: today }),
     monthReport(today.slice(0, 7)),
     monthReport(last),
     readStock(),
     activeBranches(),
+    readTasks(),
+    readDebts(),
+    readReminders(),
   ]);
   const low = shortages(stock ?? [], branches).map((s) => (branches.length > 1 ? `${s.item.name} (${s.branch.name})` : s.item.name));
-  const { enough, list } = insightsOf({ today, sales, expenses, month, lastMonth, low });
+  const lateTasks = (tasks ?? []).filter((t) => !t.done_at && t.due_day && t.due_day < today).map((t) => ({ title: t.title, who: whoOf(t) }));
+  const lateDebts = (debts ?? []).filter((d) => d.late > 0).toSorted((a, b) => b.late - a.late);
+  const { enough, list } = insightsOf({ today, sales, expenses, month, lastMonth, low, lateTasks, lateDebts });
+  const due = (reminders ?? []).filter((r) => isDue(r));
   const d = dashboard(sales, today, now);
   const alerts = list.filter((i) => i.kind === "alert");
   const spentToday = expenses.reduce((n, e) => n + (e.business_day === today ? e.amount : 0), 0);
@@ -162,6 +171,12 @@ async function Overview({ me }: { me: Me }) {
       : { text: "البيانات ما تكفي للحكم", tone: "bg-white text-ink" };
   return (
     <>
+      {due.length > 0 && (
+        <Link href="/reminders" className="block rounded-2xl border border-action bg-white p-4">
+          <span className="block font-bold text-action">تذكيرات حان وقتها: {due.length}</span>
+          <span className="block break-words text-muted">{due.slice(0, 3).map((r) => r.text).join("، ")}</span>
+        </Link>
+      )}
       <section aria-labelledby="day" className="rounded-2xl bg-ink p-5 text-white">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="day" className="text-[#d8c9bf]">

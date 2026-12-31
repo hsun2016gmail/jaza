@@ -72,6 +72,38 @@ export async function sendAlert(alert: Alert, { permission, except, only }: To):
 /** بعد ما ينتهي طلب المستخدم، فما ينتظر الإشعار ولا يتأثر لو فشل. */
 export const alertLater = (alert: Alert, to: To) => after(() => sendAlert(alert, to));
 
+/** يرسل لأجهزة موظف أو مالك بعينه. يرجع كم جهاز استلم، وما يرمي خطأ. */
+export async function sendToMember(userId: string, alert: Alert): Promise<number> {
+  try {
+    const admin = createAdminClient();
+    if (!admin) return 0;
+    const { data, error } = await admin.rpc("member_devices", { p_user_id: userId });
+    if (error) throw error;
+    return await deliver(data as Device[], alert);
+  } catch (e) {
+    console.error("sendToMember failed", (e as { code?: string }).code ?? (e as Error).name);
+    return 0;
+  }
+}
+export const notifyMember = (userId: string, alert: Alert) => after(() => sendToMember(userId, alert));
+
+async function deliver(devices: Device[], alert: Alert) {
+  const keys = devices.length ? await pushKeys() : null;
+  if (!keys) return 0;
+  const { sent, gone } = await pushTo(devices, alert, keys, 86_400);
+  if (gone.length) await createAdminClient()!.rpc("drop_push_devices", { p_endpoints: gone });
+  return sent;
+}
+
+/** التذكيرات اللي حان وقتها. قاعدة البيانات تعطي كل موعد مرة وحدة. */
+export async function sendDueReminders() {
+  const admin = createAdminClient();
+  if (!admin) return;
+  const { data, error } = await admin.rpc("claim_reminders");
+  if (error) return console.error("claim_reminders failed", error.code);
+  await Promise.allSettled((data as { id: string; text: string; devices: Device[] }[]).map((r) => deliver(r.devices, { title: "تذكير", body: r.text, url: "/reminders", tag: `reminder-${r.id}` })));
+}
+
 /** ينبّه العميل أن طلبه جاهز. قاعدة البيانات تضمن أنه مرة وحدة، وتتأكد أن الطلب جاهز فعلاً. */
 export async function notifyReady(saleId: string): Promise<Notified> {
   try {

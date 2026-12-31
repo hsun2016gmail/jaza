@@ -8,13 +8,16 @@ type State = "loading" | "install" | "unsupported" | "off" | "on" | "denied";
 
 const button = "min-h-11 rounded-xl px-4 font-bold disabled:opacity-60";
 
-async function save(sub: PushSubscription) {
+type Actions = { save: typeof saveDevice; remove: typeof removeDevice; test: typeof testAlert };
+const HQ: Actions = { save: saveDevice, remove: removeDevice, test: testAlert };
+
+async function register(sub: PushSubscription, save: Actions["save"]) {
   const { keys } = sub.toJSON();
-  return saveDevice(sub.endpoint, keys!.p256dh, keys!.auth);
+  return save(sub.endpoint, keys!.p256dh, keys!.auth);
 }
 
 /** تفعيل إشعارات هذا الجهاز. في الآيفون تشتغل من أيقونة جازة في الشاشة الرئيسية فقط. */
-export function Alerts({ publicKey, what }: { publicKey: string; what: string }) {
+export function Alerts({ publicKey, what, page = "JAZA HQ", actions = HQ }: { publicKey: string; what: string; page?: string; actions?: Actions }) {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -29,9 +32,9 @@ export function Alerts({ publicKey, what }: { publicKey: string; what: string })
       const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
       if (!sub) return setState("off");
       setState("on");
-      await save(sub); // لو انمسح الجهاز من القاعدة يرجع
+      await register(sub, actions.save); // لو انمسح الجهاز من القاعدة يرجع
     })().catch(() => setState("unsupported"));
-  }, []);
+  }, [actions.save]);
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
@@ -44,7 +47,7 @@ export function Alerts({ publicKey, what }: { publicKey: string; what: string })
       const permission = await Notification.requestPermission();
       if (permission !== "granted") return setState(permission === "denied" ? "denied" : "off");
       const { sub } = await subscribePush(publicKey);
-      if (!(await save(sub))) {
+      if (!(await register(sub, actions.save))) {
         await sub.unsubscribe();
         throw new Error("save");
       }
@@ -54,13 +57,13 @@ export function Alerts({ publicKey, what }: { publicKey: string; what: string })
     run(async () => {
       const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
       if (sub) {
-        await removeDevice(sub.endpoint);
+        await actions.remove(sub.endpoint);
         await sub.unsubscribe();
       }
       setState("off");
     });
   const test = () =>
-    run(async () => setMessage((await testAlert()) ? "أرسلناه. المفروض يوصلك الآن" : "ما انرسل. أوقف الإشعارات وفعّلها من جديد"));
+    run(async () => setMessage((await actions.test()) ? "أرسلناه. المفروض يوصلك الآن" : "ما انرسل. أوقف الإشعارات وفعّلها من جديد"));
 
   if (state === "loading") return null;
   return (
@@ -73,7 +76,7 @@ export function Alerts({ publicKey, what }: { publicKey: string; what: string })
         <ol className="mt-2 list-decimal ps-5 leading-8">
           <li>افتح هذه الصفحة في Safari، واضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».</li>
           <li>افتح جازة من الأيقونة الجديدة وسجّل دخولك.</li>
-          <li>ارجع لصفحة JAZA HQ، ويطلع لك هنا زر التفعيل.</li>
+          <li>ارجع لصفحة {page}، ويطلع لك هنا زر التفعيل.</li>
           <li>ما طلع الزر؟ حدّث نظام الآيفون. الإشعارات تحتاج iOS 16.4 أو أحدث.</li>
         </ol>
       )}

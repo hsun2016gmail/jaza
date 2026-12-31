@@ -6,7 +6,7 @@ import type { Permission } from "@/lib/permissions";
 import { Icon, type IconName } from "./icons";
 
 /** شريط الموظف: شاشاته قليلة فتبقى ظاهرة. المالك له قائمة menu.tsx */
-export function Nav({ allowed, attend }: { allowed: Permission[]; attend: boolean }) {
+export function Nav({ allowed, attend, debts }: { allowed: Permission[]; attend: boolean; debts: boolean }) {
   const path = usePathname();
   const may = (p: Permission) => allowed.includes(p);
   const links: { href: string; name: string; icon: IconName }[] = [
@@ -14,6 +14,7 @@ export function Nav({ allowed, attend }: { allowed: Permission[]; attend: boolea
     ...(may("sell") || may("report") ? [{ href: "/receipts", name: "الإيصالات", icon: "receipt" as const }] : []),
     ...(may("report") ? [{ href: "/report", name: "التقرير", icon: "report" as const }] : []),
     ...(may("expenses") ? [{ href: "/expenses", name: "المصاريف", icon: "wallet" as const }] : []),
+    ...(debts && may("sell") ? [{ href: "/debts", name: "الديون", icon: "debt" as const }] : []),
     ...(may("stock") ? [{ href: "/stock", name: "المخزون", icon: "stock" as const }] : []),
     ...(may("prep") ? [{ href: "/prep", name: "التحضير", icon: "cup" as const }] : []),
     ...(attend ? [{ href: "/attend", name: "الحضور", icon: "clock" as const }] : []),

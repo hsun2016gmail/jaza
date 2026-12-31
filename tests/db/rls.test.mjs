@@ -1878,3 +1878,118 @@ test("نسيت كلمة المرور: الطلب للخادم، والقائمة
     for (const q of ["select open_password_request('a', 'b')", "select wait_password_request(null)", "select close_password_requests(null)"]) await assert.rejects(as(null, q, [], role), denied);
   for (const q of ["select password_requests()", "select mark_password_sent(null)"]) await assert.rejects(as(null, q, [], "anon"), denied);
 });
+
+test("المهام والتذكيرات وديون العملاء: كل واحد يشوف حقه، والرصيد ما ينكسر، وكل عملية في السجل", async () => {
+  const file = read("../../supabase/migrations/20270115000000_tasks_debts.sql");
+  await db.exec(file);
+  await db.exec(file); // آمن مرتين
+  const [boss, c1, c2, other] = [U.owner, U.cashier1, U.cashier2, U.otherOwner];
+  const [{ today }] = await admin("select private.business_day($1, now())::text today", [X.org]);
+  const shift = async (n) => (await admin("select ($1::date + $2::int)::text d", [today, n]))[0].d;
+  const [yesterday, tomorrow] = [await shift(-1), await shift(1)];
+
+  // المهام
+  const task = (u, o = {}) => as(u, "select add_task($1, $2, $3, $4, $5, $6) id", [o.branch ?? null, o.who ?? null, o.title ?? "تنظيف", "", o.due ?? null, o.key ?? randomUUID()]).then((r) => r[0].id);
+  const titles = (u) => as(u, "select title from tasks order by title").then((r) => r.map((t) => t.title));
+  const key = randomUUID();
+  const all = await task(boss, { title: "أ للكل", key });
+  assert.equal(await task(boss, { title: "أ للكل", key }), all); // ما تتكرر
+  await task(boss, { title: "ب فرع 2", branch: X.b2 });
+  const mine = await task(boss, { title: "ج لكاشير 1", who: c1, due: today });
+  assert.deepEqual(await titles(boss), ["أ للكل", "ب فرع 2", "ج لكاشير 1"]);
+  assert.deepEqual(await titles(c1), ["أ للكل", "ج لكاشير 1"]);
+  assert.deepEqual(await titles(c2), ["أ للكل", "ب فرع 2"]);
+  assert.deepEqual([...(await titles(other)), ...(await titles(U.stopped))], []);
+  await assert.rejects(task(c1), /not_allowed/);
+  await assert.rejects(task(boss, { who: other }), /not_allowed/);
+  await assert.rejects(task(boss, { branch: X.b3 }), /not_allowed/);
+  await assert.rejects(task(boss, { due: yesterday }), /invalid_day/);
+  const set = (u, id, s) => as(u, "select set_task($1, $2)", [id, s]);
+  for (const [u, s] of [[c2, "done"], [other, "done"], [c1, "cancelled"], [c1, "x"], [c1, null]]) await assert.rejects(set(u, mine, s), /not_allowed/);
+  await set(c1, mine, "done");
+  assert.equal((await as(boss, "select done_by_name n from tasks where id = $1", [mine]))[0].n, "cashier1");
+  await set(c1, mine, "open");
+  await set(boss, mine, "cancelled");
+  await assert.rejects(set(c1, mine, "done"), /not_allowed/);
+  for (const q of ["update tasks set title = 'x'", "delete from tasks", "insert into debtors (org_id) values (null)", "delete from debt_entries", "update reminders set text = 'x'", "delete from audit_log"]) await assert.rejects(as(boss, q), denied);
+
+  // التذكيرات: وقت المنشأة، وكل موعد مرة وحدة، والمتكرر ينتظر الجاي
+  const remind = (u, text, at, repeat = "") => as(u, "select add_reminder($1, (now() at time zone 'Asia/Riyadh') + $2::interval, $3, $4) id", [text, at, repeat, randomUUID()]).then((r) => r[0].id);
+  const claim = () => as(null, "select claim_reminders() d", [], "service_role").then((r) => r[0].d.map((x) => x.text).sort());
+  const once = await remind(boss, "دفع الكهرباء", "1 hour");
+  const daily = await remind(boss, "جرد", "1 hour", "day");
+  await remind(other, "تذكير غيرنا", "5 hours");
+  await assert.rejects(remind(c1, "تذكير", "1 hour"), /not_allowed/);
+  await assert.rejects(remind(boss, "تذكير", "-1 hour"), /invalid_time/);
+  assert.deepEqual(await claim(), []);
+  await as(boss, "select save_push_device('https://x.push.apple.com/a', $1, $2)", ["p".repeat(87), "a".repeat(22)]); // مالك منشأة، مو من إدارة جازة فقط
+  await as(c1, "select save_push_device('https://x.push.apple.com/b', $1, $2)", ["p".repeat(87), "a".repeat(22)]);
+  await assert.rejects(as(U.stopped, "select save_push_device('https://x.push.apple.com/c', $1, $2)", ["p".repeat(87), "a".repeat(22)]), /not_allowed/);
+  assert.equal((await as(null, "select member_devices($1) d", [c1], "service_role"))[0].d.length, 1);
+  await admin("update reminders set starts_at = starts_at - interval '3 days 2 hours', next_at = next_at - interval '3 days 2 hours' where org_id = $1", [X.org]);
+  assert.deepEqual(await claim(), ["جرد", "دفع الكهرباء"]);
+  assert.deepEqual(await claim(), []);
+  const state = (id) => as(boss, "select due_at is not null due, next_at > now() and next_at < now() + interval '1 day' soon, closed_at is not null closed from reminders where id = $1", [id]).then((r) => r[0]);
+  assert.deepEqual([await state(once), await state(daily)], [{ due: true, soon: null, closed: false }, { due: true, soon: true, closed: false }]);
+  const close = (u, id, stop = false) => as(u, "select close_reminder($1, $2)", [id, stop]);
+  await assert.rejects(close(other, once), /not_allowed/);
+  await close(boss, once);
+  await close(boss, daily);
+  assert.deepEqual([await state(once), await state(daily)], [{ due: false, soon: null, closed: true }, { due: false, soon: true, closed: false }]);
+  await close(boss, daily, true);
+  assert.equal((await as(c1, "select * from reminders")).length, 0);
+  // آخر الشهر: 31 يناير يرجع 31 مو 28
+  const [{ d }] = await admin("select extract(day from private.next_reminder('2026-01-31 09:00+03', 'month', 'Asia/Riyadh') at time zone 'Asia/Riyadh')::int d");
+  const [{ last }] = await admin("select extract(day from (date_trunc('month', private.next_reminder('2026-01-31 09:00+03', 'month', 'Asia/Riyadh') at time zone 'Asia/Riyadh') + interval '1 month - 1 day'))::int last");
+  assert.equal(d, last);
+  assert.equal((await as(boss, "select reminders_scheduled() d"))[0].d, false); // ما فيه pg_cron هنا
+  await admin("select private.fire_reminders()");
+
+  // الديون
+  const debtor = (u, o = {}) => as(u, "select add_debtor($1, $2, $3, $4, '', $5, $6, $7) id", [o.branch ?? X.b1, o.name ?? "أبو فهد", o.phone ?? "966500000001", o.amount ?? 10_000, o.day ?? today, o.due ?? null, o.key ?? randomUUID()]).then((r) => r[0].id);
+  const entry = (u, id, kind, amount, o = {}) => as(u, "select add_debt_entry($1, $2, $3, '', $4, $5, $6)", [id, kind, amount, o.day ?? today, o.due ?? null, o.key ?? randomUUID()]);
+  const list = (u) => as(u, "select debt_list() d").then((r) => r[0].d.map((x) => [x.name, x.balance, x.late]));
+  const k = randomUUID();
+  const fahad = await debtor(boss, { day: yesterday, due: yesterday, key: k });
+  assert.equal(await debtor(boss, { key: k }), fahad);
+  await assert.rejects(debtor(boss), /debtor_exists/);
+  await debtor(boss, { branch: X.b2, name: "سالم", amount: 500 }); // نفس الجوال في فرع ثاني حساب ثاني
+  await assert.rejects(debtor(boss, { branch: X.b3 }), /not_allowed/);
+  await assert.rejects(debtor(boss, { phone: "966500000009", day: tomorrow }), /invalid_day/);
+  await assert.rejects(debtor(c1, { phone: "966500000009" }), /not_allowed/); // مقفلة للكاشير
+  assert.deepEqual([await list(c1), await list(other)], [[], []]);
+  await assert.rejects(as(c1, "select set_debts_staff(true)"), /not_allowed/);
+  await as(boss, "select set_debts_staff(true)");
+  assert.deepEqual([await list(c1), await list(c2), await list(other)], [[["أبو فهد", 10000, 10000]], [["سالم", 500, 0]], []]);
+  await assert.rejects(entry(c2, fahad, "payment", 100), /not_allowed/);
+  await assert.rejects(entry(other, fahad, "payment", 100), /not_allowed/);
+  await assert.rejects(entry(c1, fahad, "payment", 10_001), /over_balance/);
+  await assert.rejects(entry(c1, fahad, "payment", 100, { day: yesterday }), /invalid_day/);
+  const pay = randomUUID();
+  await entry(c1, fahad, "payment", 4000, { key: pay });
+  await entry(c1, fahad, "payment", 4000, { key: pay }); // انقطع النت وانضغط مرتين
+  await entry(boss, fahad, "debt", 2000, { due: tomorrow });
+  assert.deepEqual(await list(boss), [["أبو فهد", 8000, 6000], ["سالم", 500, 0]]);
+  const id = async (amount) => (await admin("select id from debt_entries where debtor_id = $1 and amount = $2 and voided_at is null", [fahad, amount]))[0].id;
+  const cancelEntry = (u, e, reason = "سجّلته بالغلط") => as(u, "select void_debt_entry($1, $2)", [e, reason]);
+  await assert.rejects(cancelEntry(boss, await id(10_000)), /negative_balance/);
+  await assert.rejects(cancelEntry(boss, await id(4000), " "), /reason_required/);
+  await assert.rejects(cancelEntry(c1, await id(2000)), /not_allowed/); // مو هو اللي سجّله
+  await assert.rejects(cancelEntry(c2, await id(4000)), /not_allowed/);
+  await cancelEntry(c1, await id(4000));
+  assert.deepEqual((await list(boss))[0], ["أبو فهد", 12000, 10000]);
+  await as(c1, "select edit_debtor($1, 'أبو فهد الجديد', '')", [fahad]);
+  await assert.rejects(as(c2, "select edit_debtor($1, 'لا', '')", [fahad]), /not_allowed/);
+  await as(boss, "select set_debts_staff(false)");
+  assert.deepEqual(await list(c1), []);
+
+  // سجل العمليات للمالك فقط، ولمنشأته
+  const log = await as(boss, "select user_name u, action a, detail d from audit_log order by id");
+  assert.ok(log.some((l) => l.u === "cashier1" && l.a === "سجّل سداد دين" && l.d === "أبو فهد، 40 ر.س"));
+  assert.ok(log.some((l) => l.a === "ألغى سداد دين" && l.d.includes("سجّلته بالغلط")));
+  assert.ok(!log.some((l) => l.d === "تذكير غيرنا"));
+  assert.equal((await as(c1, "select * from audit_log")).length, 0);
+
+  for (const role of ["anon", "authenticated"]) for (const q of ["select claim_reminders()", "select member_devices(null)", "select set_site('https://a.b')"]) await assert.rejects(as(null, q, [], role), denied);
+  for (const q of ["select debt_list()", "select add_task(null, null, 'xx', '', null, null)", "select * from tasks", "select * from debtors"]) await assert.rejects(as(null, q, [], "anon"), denied);
+});

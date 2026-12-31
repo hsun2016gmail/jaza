@@ -52,6 +52,9 @@ test("الإلغاءات والمصاريف والرواتب والنواقص", 
   const worker = (o) => ({ name: "عامر", has_terms: true, net: 100_000, payroll_id: null, ...o });
   const month = (workers, sales = 1_000_000, fixed = 0) => ({ month: "2026-02-01", workers, branches: [{ sales, expenses: {}, fixed, wages: 0 }] });
   assert.deepEqual(titles({ lastMonth: month([worker(), worker({ payroll_id: "x" }), worker({ net: 0 })], 100, 5000), low: ["بن"] }), ["فبراير 2026 طلع بخسارة", "رواتب ما انصرفت: 1", "أصناف قاربت تخلص: 1"]);
+  const late = run({ lateTasks: [{ title: "جرد", who: "سعد" }], lateDebts: [1, 2, 3, 4].map((n) => ({ name: `عميل ${n}`, late: 1000 })) }).list;
+  assert.deepEqual(late.map((i) => i.title), ["ديون فات موعدها: 40 ر.س", "مهام متأخرة: 1"]);
+  assert.match(late[0].text, /عميل 3 \(10 ر\.س\)، وغيرهم/);
   assert.deepEqual(titles({ month: month([worker({ has_terms: false })]) }), ["كمّل الرواتب عشان يصدق الصافي"]);
 });
 

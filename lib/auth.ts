@@ -46,6 +46,8 @@ type Person = {
     /** ورقة اليومية: ميزة خاصة لمنشأة مالك النظام */
     sheet_on?: boolean;
     pager_message?: string;
+    /** الكاشير يسجّل ديون العملاء. ناقصة لين يتشغّل ملف المهام والديون */
+    debts_staff?: boolean;
   } & Shop;
 };
 export type Me =

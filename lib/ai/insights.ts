@@ -15,6 +15,10 @@ export type Facts = {
   lastMonth: MonthReport | null;
   /** أسماء الأصناف الناقصة */
   low: string[];
+  /** المهام المفتوحة اللي فات موعدها */
+  lateTasks?: { title: string; who: string }[];
+  /** المبالغ اللي فات موعد سدادها */
+  lateDebts?: { name: string; late: number }[];
 };
 
 const sum = (list: { total: number }[]) => list.reduce((n, s) => n + s.total, 0);
@@ -25,7 +29,7 @@ const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربع�
  * تنبيهات واقتراحات بقواعد ثابتة من أرقام المنشأة، بدون أي تخمين.
  * كل قاعدة تسكت إذا البيانات ما تكفي، فغياب التنبيه مع enough = false ما يعني أن الأمور تمام.
  */
-export function insightsOf({ today, sales, expenses, month, lastMonth, low }: Facts): { enough: boolean; list: Insight[] } {
+export function insightsOf({ today, sales, expenses, month, lastMonth, low, lateTasks = [], lateDebts = [] }: Facts): { enough: boolean; list: Insight[] } {
   const list: Insight[] = [];
   const add = (kind: Insight["kind"], title: string, text: string, href?: string) => list.push({ kind, title, text, href });
   const inDays = <T extends { business_day: string }>(rows: T[], from: number, to: number) => rows.filter((r) => r.business_day >= addDays(today, -from) && r.business_day <= addDays(today, -to));
@@ -74,6 +78,9 @@ export function insightsOf({ today, sales, expenses, month, lastMonth, low }: Fa
     const due = lastMonth.workers.filter((w) => w.has_terms && !w.payroll_id && w.net > 0);
     if (due.length) add("alert", `رواتب ما انصرفت: ${due.length}`, `${name}، بمجموع ${formatPrice(due.reduce((n, w) => n + w.net, 0))}: ${due.map((w) => w.name).join("، ")}.`, `/accounts/wages?month=${lastMonth.month.slice(0, 7)}`);
   }
+  if (lateDebts.length)
+    add("alert", `ديون فات موعدها: ${formatPrice(lateDebts.reduce((n, d) => n + d.late, 0))}`, `على ${lateDebts.slice(0, 3).map((d) => `${d.name} (${formatPrice(d.late)})`).join("، ")}${lateDebts.length > 3 ? "، وغيرهم" : ""}.`, "/debts");
+  if (lateTasks.length) add("alert", `مهام متأخرة: ${lateTasks.length}`, `${lateTasks.slice(0, 3).map((t) => `${t.title} (${t.who})`).join("، ")}${lateTasks.length > 3 ? "، وغيرها" : ""}.`, "/tasks");
   if (low.length) add("alert", `أصناف قاربت تخلص: ${low.length}`, `${low.slice(0, 5).join("، ")}${low.length > 5 ? "، وغيرها" : ""}.`, "/stock");
 
   // نواقص تخلي الصافي غير صحيح

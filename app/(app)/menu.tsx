@@ -44,6 +44,16 @@ const entriesOf = ({ items, prep, admin }: Props): Entry[] => [
       { href: "/accounts/fixed", name: "الإيجار والثابت" },
     ],
   },
+  { name: "ديون العملاء", icon: "debt", href: "/debts" },
+  {
+    name: "المهام والتذكيرات",
+    icon: "task",
+    pages: [
+      { href: "/tasks", name: "المهام" },
+      { href: "/reminders", name: "التذكيرات" },
+      { href: "/ai/log", name: "سجل العمليات" },
+    ],
+  },
   {
     name: "الموظفون",
     icon: "badge",

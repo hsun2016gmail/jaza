@@ -81,6 +81,7 @@ select private.setup_organization(
 28. شغّل `supabase/migrations/20270112000000_sheets.sql` لورقة اليومية. تشتغل لمنشأة مالك النظام فقط. قراءة الصورة تحتاج `ANTHROPIC_API_KEY`، وبدونه تنكتب المبالغ باليد.
 29. شغّل `supabase/migrations/20270113000000_sheet_whatsapp.sql` لاستقبال الورقة من واتساب. يحتاج `WHATSAPP_TOKEN` و`WHATSAPP_APP_SECRET` و`WHATSAPP_VERIFY_TOKEN`، ورابط الاستقبال في تطبيق Meta هو `/whatsapp` مع الاشتراك في `messages`.
 30. شغّل `supabase/migrations/20270114000000_forgot_password.sql` لـ«نسيت كلمة المرور». الطلب يوصل لمالك النظام في JAZA HQ، ومع `RESEND_API_KEY` و`EMAIL_FROM` ينرسل الرابط بالبريد لحاله.
+31. شغّل `supabase/migrations/20270115000000_tasks_debts.sql` للمهام والتذكيرات وديون العملاء وسجل العمليات. التذكير بالوقت يحتاج `pg_cron` و`pg_net` والملف يفعّلهما في Supabase، وعنوان الموقع ينحفظ لحاله مع أول تذكير. إذا أعدت تشغيل ملف الإشعارات 21، أعد هذا بعده.
 
 دليل الاستخدام في `lib/guide.ts`. إذا غيّرت اسم زر أو شاشة، غيّره هناك، والاختبار ينبهك إذا نسيت.
 

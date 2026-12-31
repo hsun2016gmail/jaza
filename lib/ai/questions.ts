@@ -1,6 +1,7 @@
 import "server-only";
 import { formatMonth } from "@/lib/accounts";
 import type { Me } from "@/lib/auth";
+import { formatDay } from "@/lib/day";
 import { formatPrice } from "@/lib/money";
 import { PAYMENTS, type Payment } from "@/lib/sales";
 import { money } from "@/app/(app)/accounts/_ui/parts";
@@ -16,7 +17,7 @@ export type Answer = {
   notes?: string[];
 };
 
-const NOT_READY: Answer = { title: "هذه المعلومة غير جاهزة", notes: ["الحسابات ما تجهزت في قاعدة البيانات بعد."] };
+const NOT_READY: Answer = { title: "هذه المعلومة غير جاهزة", notes: ["ما تجهزت في قاعدة البيانات بعد."] };
 const percent = (v: number | null) => (v === null ? "ما فيه مقارنة" : v === 0 ? "نفسه" : v > 0 ? `أعلى ${v}%` : `أقل ${-v}%`);
 const missingNote = (names: string[]) => (names.length ? [`الرقم ناقص: ما تحدد راتب ${names.join("، ")}.`] : []);
 const running = "الشهر ما انتهى: الراتب والإيجار محسوبان للشهر كامل، والمبيعات إلى الآن فقط.";
@@ -73,7 +74,29 @@ function dues(d: ToolResult<"get_wages_due">): Answer {
     title: `مستحقات الموظفين، ${formatMonth(d.month)}`,
     main: formatPrice(d.due),
     table: d.workers.length ? { head: ["الموظف", "الصافي", "السلف", "الحالة"], rows: d.workers.map((w) => [w.name, money(w.net), formatPrice(w.advances), w.paid ? "انصرف" : "باقي"]) } : undefined,
-    notes: [...missingNote(d.missing), "هذه رواتب ونسب الموظفين بعد السلف والخصومات. ديون العملاء ما تنسجل في جازة حالياً."],
+    notes: [...missingNote(d.missing), "هذه رواتب ونسب الموظفين بعد السلف والخصومات."],
+  };
+}
+
+function debts(d: ToolResult<"get_customer_debts">): Answer {
+  if (!d) return NOT_READY;
+  if (!d.count) return { title: "ديون العملاء", notes: ["ما فيه ديون مفتوحة مسجّلة."] };
+  return {
+    title: "ديون العملاء",
+    main: formatPrice(d.total),
+    lines: d.late ? [["فات موعد سداده", formatPrice(d.late)]] : undefined,
+    table: { head: ["العميل", "الباقي", "المتأخر", "الفرع"], rows: d.customers.map((c) => [c.name, formatPrice(c.balance), c.late ? formatPrice(c.late) : "لا", c.branch]) },
+    notes: d.count > d.customers.length ? [`أعلى ${d.customers.length} من ${d.count} عميل.`] : undefined,
+  };
+}
+
+function tasks(t: ToolResult<"get_tasks">): Answer {
+  if (!t) return NOT_READY;
+  return {
+    title: "المهام",
+    main: `${t.open.length} مفتوحة`,
+    table: t.open.length ? { head: ["المهمة", "على مين", "الموعد"], rows: t.open.slice(0, 30).map((x) => [x.title, x.who, x.due_day ? `${x.late ? "متأخرة، " : ""}${formatDay(x.due_day)}` : "بدون موعد"]) } : undefined,
+    notes: [`تمت في آخر 7 أيام: ${t.done}.`],
   };
 }
 
@@ -102,6 +125,8 @@ export const QUESTIONS: Record<string, { text: string; ask: (me: Me) => Promise<
   last: { text: "كيف كان الشهر الماضي؟", ask: async (me) => [profit(await runTool("get_profit_summary", { month: "last_month" }, me)), sales(await runTool("get_sales_summary", { period: "last_month" }, me))] },
   branches: { text: "أي فرع أفضل؟", ask: async (me) => [branches(await runTool("get_branch_comparison", { period: "month" }, me))] },
   dues: { text: "كم باقي للموظفين؟", ask: async (me) => [dues(await runTool("get_wages_due", { month: "month" }, me)), dues(await runTool("get_wages_due", { month: "last_month" }, me))] },
+  debts: { text: "مين عليه ديون؟", ask: async (me) => [debts(await runTool("get_customer_debts", {}, me))] },
+  tasks: { text: "وش المهام المفتوحة؟", ask: async (me) => [tasks(await runTool("get_tasks", {}, me))] },
   "report-today": { text: "تقرير اليوم", ask: report("today") },
   "report-week": { text: "تقرير الأسبوع", ask: report("week") },
   "report-month": { text: "تقرير الشهر", ask: report("month") },
