@@ -50,7 +50,7 @@ async function pushTo(devices: Device[], alert: Alert, keys: Keys, ttl: number) 
   return { sent: results.filter(Boolean).length, gone };
 }
 
-type To = { permission: HqPermission | "any"; except?: string; only?: string };
+type To = { /** "owner" مالك النظام فقط */ permission: HqPermission | "any" | "owner"; except?: string; only?: string };
 
 /** يرجع كم جهاز استلمته خدمة الإشعارات. ما يرمي خطأ أبداً. */
 export async function sendAlert(alert: Alert, { permission, except, only }: To): Promise<number> {

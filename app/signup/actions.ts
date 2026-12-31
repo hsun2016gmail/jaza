@@ -1,25 +1,17 @@
 "use server";
 
-import { createHmac } from "node:crypto";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createAdminClient, createLogin, deleteLogin, WEAK } from "@/lib/admin";
 import { parseCode } from "@/lib/hq";
 import { ACTIVITIES, isActivity } from "@/lib/activity";
 import { alertLater } from "@/lib/push";
 import { createClient } from "@/lib/supabase";
+import { visitor } from "@/lib/visitor";
 import { whatsappNumber } from "@/lib/whatsapp";
 import type { FormState } from "../(app)/manage/_ui/form";
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const FAILED = "ما اكتمل التسجيل. حاول مرة ثانية";
-
-/** بصمة لعنوان الجهاز بدل العنوان نفسه، لحد عدد المحاولات فقط. */
-async function visitor() {
-  const h = await headers();
-  const ip = h.get("x-nf-client-connection-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
-  return createHmac("sha256", process.env.SUPABASE_SECRET_KEY!).update(ip).digest("hex");
-}
 
 export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const [salon, owner] = [text(form, "salon"), text(form, "owner")];

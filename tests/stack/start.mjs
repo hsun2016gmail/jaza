@@ -56,6 +56,20 @@ async function until(name, check) {
 const sql = (...args) =>
   execFileSync(join(PG, "psql"), ["-h", "127.0.0.1", "-p", DB, "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+/** بديل محلي لخدمة البريد: يحفظ الرسائل، ويفشل مع nomail عشان نختبر البديل. */
+const mails = [];
+function email(req, res) {
+  if (req.method === "GET") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(mails));
+  let body = "";
+  req.on("data", (d) => (body += d));
+  req.on("end", () => {
+    const mail = JSON.parse(body);
+    const ok = req.headers.authorization === "Bearer local" && !mail.to[0].includes("nomail");
+    if (ok) mails.push(mail);
+    res.writeHead(ok ? 200 : 422).end("{}");
+  });
+}
+
 /** بديل محلي لخادم واتساب: صورة ثابتة، ويحفظ الردود عشان الاختبار يقرأها من /graph/sent. */
 const sent = [];
 function whatsapp(req, res) {
@@ -147,6 +161,7 @@ try {
   // بوابة بنفس روابط Supabase: ترفض أي طلب بدون مفتاح، وتعطي المفتاح السري دور service_role
   http
     .createServer((req, res) => {
+      if (req.url.startsWith("/emails")) return email(req, res);
       if (req.url.startsWith("/graph/")) return whatsapp(req, res);
       if (req.url.startsWith("/v1/messages")) {
         let body = "";

@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase";
 import { pushPublicKey } from "@/lib/push";
 import { getHq } from "@/app/hq/data";
 import { Alerts } from "@/app/hq/alerts";
+import { PasswordRequests } from "@/app/hq/password-requests";
 import { TicketBadge } from "@/app/hq/issues/badge";
 
 export const metadata: Metadata = { title: "JAZA HQ" };
@@ -20,11 +21,12 @@ export const metadata: Metadata = { title: "JAZA HQ" };
 const card = "min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5";
 
 export default async function Overview() {
-  const [me, { ready, subscribers, payments, tickets }, pushKey, pagers] = await Promise.all([
+  const [me, { ready, subscribers, payments, tickets }, pushKey, pagers, passwords] = await Promise.all([
     requireHq(),
     getHq(),
     pushPublicKey(),
     createClient().then((db) => db.rpc("hq_pager")),
+    createClient().then((db) => db.rpc("password_requests")), // لمالك النظام فقط، وغيره ترجع له خطأ
   ]);
   const [billing, support] = [me.permissions.includes("billing"), me.permissions.includes("support")];
   if (!ready) return <NotReady />;
@@ -47,6 +49,8 @@ export default async function Overview() {
           what={`يوصلك إشعار أول ما ${[me.permissions.includes("subscribers") && "يسجّل مشترك جديد", billing && "تتسجل دفعة", support && "تنفتح تذكرة أو يرد المشترك"].filter(Boolean).join("، أو ") || "يصير شي يخصك"}.`}
         />
       )}
+
+      {me.owner && passwords.data?.length > 0 && <PasswordRequests list={passwords.data} />}
 
       <section aria-labelledby="income" className="rounded-2xl bg-ink p-5 text-white lg:col-span-2">
         <h2 id="income" className="text-[#d8c9bf]">

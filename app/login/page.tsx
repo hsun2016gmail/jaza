@@ -20,6 +20,9 @@ export default async function LoginPage() {
         </div>
       </div>
       <LoginForm />
+      <Link href="/forgot" className="-mt-2 grid min-h-11 place-items-center font-medium text-action underline">
+        نسيت كلمة المرور؟
+      </Link>
       <ForgetDevice />
       <p className="text-center">
         ما عندك حساب؟{" "}

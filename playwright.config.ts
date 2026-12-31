@@ -19,6 +19,11 @@ export default defineConfig({
       // البوابة المحلية ترد بقراءة ثابتة بدل Claude
       ANTHROPIC_API_KEY: "local",
       ANTHROPIC_BASE_URL: "http://localhost:54321",
+      // البريد المحلي يفشل عمداً مع أي عنوان فيه nomail
+      EMAIL_API: "http://localhost:54321",
+      RESEND_API_KEY: "local",
+      EMAIL_FROM: "JAZA <no-reply@example.com>",
+      URL: "http://localhost:3100",
       WHATSAPP_API: "http://localhost:54321/graph",
       WHATSAPP_TOKEN: "local",
       WHATSAPP_APP_SECRET: "local-secret",

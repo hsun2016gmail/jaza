@@ -80,6 +80,7 @@ select private.setup_organization(
 27. شغّل `supabase/migrations/20270111000000_plans.sql` لباقات الاشتراك. الأسعار في `lib/plans.ts`. إذا أعدت تشغيل ملف المخزون `20261231000000`، أعد هذا بعده.
 28. شغّل `supabase/migrations/20270112000000_sheets.sql` لورقة اليومية. تشتغل لمنشأة مالك النظام فقط. قراءة الصورة تحتاج `ANTHROPIC_API_KEY`، وبدونه تنكتب المبالغ باليد.
 29. شغّل `supabase/migrations/20270113000000_sheet_whatsapp.sql` لاستقبال الورقة من واتساب. يحتاج `WHATSAPP_TOKEN` و`WHATSAPP_APP_SECRET` و`WHATSAPP_VERIFY_TOKEN`، ورابط الاستقبال في تطبيق Meta هو `/whatsapp` مع الاشتراك في `messages`.
+30. شغّل `supabase/migrations/20270114000000_forgot_password.sql` لـ«نسيت كلمة المرور». الطلب يوصل لمالك النظام في JAZA HQ، ومع `RESEND_API_KEY` و`EMAIL_FROM` ينرسل الرابط بالبريد لحاله.
 
 دليل الاستخدام في `lib/guide.ts`. إذا غيّرت اسم زر أو شاشة، غيّره هناك، والاختبار ينبهك إذا نسيت.
 

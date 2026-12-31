@@ -1832,3 +1832,49 @@ test("مبيعات الواتساب: تنضاف مرة، والأحدث يحل �
     for (const q of ["select open_sheet_photo('x', null, null, false, now())", "select finish_sheet_photo(null, null, null, null, null)"]) await assert.rejects(as(null, q, [], role), denied);
   for (const q of ["select sheet_photos()", "select sheet_photo(null)", "select link_sheet_phone(null, null)", "select review_sheet_photo(null, null, null, false)"]) await assert.rejects(as(null, q, [], "anon"), denied);
 });
+
+test("نسيت كلمة المرور: الطلب للخادم، والقائمة لمالك النظام فقط، وله حد", async () => {
+  const file = read("../../supabase/migrations/20270114000000_forgot_password.sql");
+  await db.exec(file);
+  await db.exec(file); // آمن مرتين
+  const people = {};
+  for (const n of ["root", "shop", "staff"]) [{ id: people[n] }] = await admin("insert into auth.users (email) values ($1) returning id", [`pw-${n}@example.com`]);
+  await admin("select private.setup_organization('pw-root@example.com', 'الإدارة', 'المالك', array['فرع'])");
+  await admin("insert into private.platform_admins values ($1)", [people.root]);
+  const org = (await as(null, "select finish_signup($1, 'كوفي النسيان', 'سارة', '966500000072') id", [people.shop], "service_role"))[0].id;
+  const [{ id: branch }] = await admin("insert into branches (org_id, name) values ($1, 'فرع') returning id", [org]);
+  await admin("insert into profiles (user_id, org_id, role, branch_id, name) values ($1, $2, 'cashier', $3, 'موظف')", [people.staff, org, branch]);
+  const server = (sql, args) => as(null, sql, args, "service_role").then((r) => r[0]?.d);
+  const ask = (email, ip = "a") => server("select open_password_request($1, $2) d", [email, ip]);
+  const wait = (id) => server("select wait_password_request($1) d", [id]);
+  const list = (u = people.root) => as(u, "select password_requests() d").then((r) => r[0].d);
+
+  assert.deepEqual(await ask("nobody@example.com"), {});
+  const one = await ask(" PW-Shop@example.com ");
+  assert.deepEqual([one.name, one.org], ["سارة", "كوفي النسيان"]);
+  assert.deepEqual(await list(), []); // ما ينتظر أحداً لين يفشل البريد
+  assert.equal(await wait(one.id), true);
+  const two = await ask("pw-shop@example.com");
+  assert.equal(await wait(two.id), false); // بدون إشعار ثاني
+  assert.deepEqual((await list()).map((r) => [r.id, r.org, r.email, r.phone, r.sent]), [[two.id, "كوفي النسيان", "pw-shop@example.com", "966500000072", false]]);
+  // الموظف ما يوصل لمالك النظام
+  assert.equal(await wait((await ask("pw-staff@example.com")).id), false);
+  assert.equal((await list()).length, 1);
+  await as(people.root, "select mark_password_sent($1)", [two.id]);
+  assert.equal((await list())[0].sent, true);
+  for (const u of [people.shop, people.staff]) {
+    await assert.rejects(list(u), /not_allowed/);
+    await assert.rejects(as(u, "select mark_password_sent($1)", [two.id]), /not_allowed/);
+  }
+  await server("select close_password_requests($1) d", [people.shop]);
+  assert.deepEqual(await list(), []);
+
+  // 5 في اليوم للحساب، و10 في الساعة للجهاز
+  for (let i = 0; i < 3; i++) assert.ok((await ask("pw-shop@example.com", "b")).id);
+  assert.deepEqual(await ask("pw-shop@example.com", "b"), {});
+  for (let i = 0; i < 6; i++) await ask("nobody@example.com", "b");
+  assert.deepEqual(await ask("pw-staff@example.com", "b"), { limited: true });
+  for (const role of ["anon", "authenticated"])
+    for (const q of ["select open_password_request('a', 'b')", "select wait_password_request(null)", "select close_password_requests(null)"]) await assert.rejects(as(null, q, [], role), denied);
+  for (const q of ["select password_requests()", "select mark_password_sent(null)"]) await assert.rejects(as(null, q, [], "anon"), denied);
+});

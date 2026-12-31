@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "@/lib/env";
 
 /** تفتح بدون دخول. /whatsapp يتأكد بنفسه من توقيع الرسالة */
-const PUBLIC = ["/", "/login", "/signup", "/terms", "/whatsapp"];
+const PUBLIC = ["/", "/login", "/signup", "/terms", "/forgot", "/reset", "/whatsapp"];
 /** يفتحها العميل من رابطه: بطاقة الولاء والإيصال ومتابعة الطلب والمنيو وصفحة المسوّق والشعار والصور */
 const PUBLIC_PATHS = /^\/(c|r|m|p|t|logo|photo)\/[^/]+$/;
 
