@@ -21,6 +21,7 @@ const PATHS = {
   badge: "M3 5h18v14H3zM9 12a2 2 0 100-4 2 2 0 000 4M6 16a3 3 0 016 0M15 9h3M15 13h3",
   people: "M9 11a3 3 0 100-6 3 3 0 000 6M3 19a6 6 0 0112 0M16 11a3 3 0 000-6M18 14a6 6 0 013 5",
   help: "M12 21a9 9 0 100-18 9 9 0 000 18M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.2M12 17h.01",
+  spark: "M12 3l2 6.5L20.5 12 14 14.5 12 21l-2-6.5L3.5 12 10 9.5zM19 3v4M17 5h4",
 } as const;
 export type IconName = keyof typeof PATHS;
 

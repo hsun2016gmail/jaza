@@ -12,6 +12,7 @@ type Props = { items: string; /** شاشة التحضير لأنشطة الطل�
 
 const entriesOf = ({ items, prep, admin }: Props): Entry[] => [
   { name: "الرئيسية", icon: "home", href: "/home" },
+  { name: "JAZA AI", icon: "spark", href: "/ai" },
   { name: "البيع", icon: "sell", href: "/sell" },
   { name: "الإيصالات", icon: "receipt", href: "/receipts" },
   ...(prep ? [{ name: "شاشة التحضير", icon: "cup" as const, href: "/prep" }] : []),

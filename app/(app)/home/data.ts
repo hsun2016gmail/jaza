@@ -7,7 +7,7 @@ const PAGE = 1000; // حد Supabase لكل طلب
 type Page = { data: unknown[] | null; count: number | null; error: { message: string } | null };
 
 /** أول صفحة تعطي العدد، والباقي ينقرأ معاً. */
-async function all<T>(page: (from: number, to: number) => PromiseLike<Page>): Promise<T[]> {
+export async function all<T>(page: (from: number, to: number) => PromiseLike<Page>): Promise<T[]> {
   const first = await page(0, PAGE - 1);
   const more = Math.max(0, Math.ceil((first.count ?? 0) / PAGE) - 1);
   const rest = await Promise.all(Array.from({ length: more }, (_, i) => page((i + 1) * PAGE, (i + 2) * PAGE - 1)));
