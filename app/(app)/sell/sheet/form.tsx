@@ -26,6 +26,7 @@ export function SheetForm({ branch, barbers, days, live, photo, owner, request }
   const [image, setImage] = useState("");
   const [read, setRead] = useState<SheetRead | null>(null);
   const [reading, setReading] = useState(false);
+  const [open, setOpen] = useState(!photo); // المبالغ تظهر بعد المسح، أو إذا اختار يكتبها
   const [problem, setProblem] = useState("");
   const [barber, setBarber] = useState(barbers.length === 1 ? barbers[0].id : "");
   const [day, setDay] = useState(days[0][0]);
@@ -53,15 +54,16 @@ export function SheetForm({ branch, barbers, days, live, photo, owner, request }
       }
     }
     setReading(false);
+    setOpen(true);
   }
 
   if (!barbers.length) return <p className="rounded-2xl border border-line bg-white p-4">ما فيه عمال في {branch.name}.</p>;
   return (
-    <ActionForm title={`ورقة اليومية في ${branch.name}`} action={saveSheet.bind(null, branch.id)} back={`/sell?branch=${branch.id}`} submit={count ? `احفظ ${formatPrice(total)}` : "احفظ الورقة"}>
+    <ActionForm title={`مبيعات اليوم في ${branch.name}`} action={saveSheet.bind(null, branch.id)} back={`/sell?branch=${branch.id}`} submit={count ? `احفظ ${formatPrice(total)}` : "احفظ المبيعات"}>
       <input type="hidden" name="request" value={saving} />
       {photo ? (
-        <label className="grid min-h-13 cursor-pointer place-items-center rounded-xl border border-action px-4 font-bold text-action has-[:focus-visible]:outline-2">
-          {reading ? "نقرأ الورقة…" : image ? "صوّرها مرة ثانية" : "صوّر الورقة"}
+        <label className="grid min-h-14 cursor-pointer place-items-center rounded-xl bg-action px-4 text-lg font-bold text-white has-[:focus-visible]:outline-2">
+          {reading ? "نقرأ الورقة…" : image ? "امسحها مرة ثانية" : "مسح ضوئي للورقة"}
           <input
             type="file"
             accept="image/*"
@@ -83,7 +85,12 @@ export function SheetForm({ branch, barbers, days, live, photo, owner, request }
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {image && <img src={image} alt="الورقة اللي صوّرتها" className="max-h-96 w-full rounded-xl border border-line object-contain" />}
       {read && <Checks read={read} card={sum("card")} cards={parsed.card.amounts.length} total={total} />}
-      {KINDS.map(([k, name]) => (
+      {!open && !reading && (
+        <button type="button" onClick={() => setOpen(true)} className="min-h-11 font-medium text-action underline">
+          أو اكتب المبالغ بيدك
+        </button>
+      )}
+      {open && KINDS.map(([k, name]) => (
         <TextArea
           key={k}
           label={name}
@@ -96,7 +103,7 @@ export function SheetForm({ branch, barbers, days, live, photo, owner, request }
           hint={parsed[k].bad ? `«${parsed[k].bad}» مو مبلغ` : parsed[k].amounts.length ? `العدد ${parsed[k].amounts.length}، المجموع ${formatPrice(sum(k))}` : k === "card" ? "المبالغ وبينها مسافة" : undefined}
         />
       ))}
-      <Select label="صاحب الورقة" name="barber" value={barber} onChange={(e) => setBarber(e.target.value)} options={[["", "اختر"], ...barbers.map((b) => [b.id, b.name] as const)]} />
+      <Select label="مبيعات مين؟" name="barber" value={barber} onChange={(e) => setBarber(e.target.value)} options={[["", "اختر"], ...barbers.map((b) => [b.id, b.name] as const)]} />
       <Select label="اليوم" name="day" value={day} onChange={(e) => setDay(e.target.value)} options={days} />
       {already && (
         <p className="rounded-xl bg-amber-100 p-3 leading-7">
@@ -141,7 +148,7 @@ export function VoidSheet({ branch, id }: { branch: string; id: string }) {
   const [state, dispatch, pending] = useActionState(voidSheet.bind(null, branch, id), { error: "" });
   return (
     <details>
-      <summary className="grid min-h-11 w-fit cursor-pointer place-items-center text-sm font-medium text-red-700">إلغاء الورقة</summary>
+      <summary className="grid min-h-11 w-fit cursor-pointer place-items-center text-sm font-medium text-red-700">إلغاء هذه المبيعات</summary>
       <form
         onSubmit={(e) => {
           e.preventDefault();

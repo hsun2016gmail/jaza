@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase";
 import { sellingStopped, STOPPED } from "@/lib/subscription";
 import { SheetForm, VoidSheet } from "./form";
 
-export const metadata: Metadata = { title: "ورقة اليومية" };
+export const metadata: Metadata = { title: "مبيعات اليوم" };
 
 type Sheets = {
   sheets: { id: string; day: string; barber: string; by: string; count: number; total: number; card: number; cash: number; transfer: number }[];
@@ -52,7 +52,7 @@ export default async function SheetPage({ searchParams }: PageProps<"/sell/sheet
       )}
       {typeof saved === "string" && UUID.test(saved) && sheets[0] && (
         <p role="status" className="mb-4 rounded-xl bg-green-800 p-4 font-bold text-white">
-          انحفظت ورقة {sheets[0].barber}: {formatPrice(sheets[0].total)}
+          انحفظت مبيعات {sheets[0].barber}: {formatPrice(sheets[0].total)}
         </p>
       )}
       <SheetForm
@@ -68,7 +68,7 @@ export default async function SheetPage({ searchParams }: PageProps<"/sell/sheet
       {sheets.length > 0 && (
         <section aria-labelledby="sheets" className="mt-4 rounded-2xl border border-line bg-white p-4">
           <h2 id="sheets" className="font-bold">
-            أوراق اليوم وأمس
+            المسجّل اليوم وأمس
           </h2>
           <ul className="divide-y divide-line">
             {sheets.map((s) => (

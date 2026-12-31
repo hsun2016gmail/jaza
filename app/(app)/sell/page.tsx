@@ -86,7 +86,7 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
         <h1 className="text-xl font-bold">عملية جديدة في {branch.name}</h1>
         {me.org.sheet_on && (
           <Link href={`/sell/sheet?branch=${branch.id}`} className="grid min-h-11 place-items-center rounded-xl border border-action bg-white px-4 font-bold text-action">
-            ورقة اليومية
+            مبيعات اليوم
           </Link>
         )}
       </div>

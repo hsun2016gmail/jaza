@@ -33,11 +33,11 @@ export async function readPhoto(branch: string, image: string): Promise<{ read: 
 
 const MESSAGES: Record<string, string> = {
   subscription_ended: STOPPED,
-  duplicate_sheet: "هذه الورقة مسجّلة من قبل لنفس الشخص واليوم. تلقاها تحت",
+  duplicate_sheet: "هذه المبيعات مسجّلة من قبل لنفس الشخص واليوم. تلقاها تحت",
   barber_unavailable: "هذا الموظف لم يعد متاحاً في الفرع. اختر غيره",
   branch_inactive: "هذا الفرع موقوف حالياً",
   not_allowed: "ما عندك صلاحية تسجيل الورقة في هذا الفرع",
-  bad_day: "تقدر تسجّل ورقة اليوم أو أمس فقط",
+  bad_day: "تقدر تسجّل مبيعات اليوم أو أمس فقط",
 };
 
 export async function saveSheet(branch: string, _: FormState, form: FormData): Promise<FormState> {
@@ -51,7 +51,7 @@ export async function saveSheet(branch: string, _: FormState, form: FormData): P
   if (!lines.length) return { error: "اكتب مبلغاً واحداً على الأقل" };
   if (lines.length > 100) return { error: "الورقة فيها أكثر من 100 مبلغ. قسّمها على مرتين" };
   const [barber, request] = [String(form.get("barber") ?? ""), String(form.get("request") ?? "")];
-  if (!UUID.test(barber)) return { error: "اختر صاحب الورقة" };
+  if (!UUID.test(barber)) return { error: "اختر مبيعات مين" };
   if (!UUID.test(request)) return { error: "حدّث الصفحة وحاول مرة ثانية" };
   const { error } = await (await createClient()).rpc("record_sheet", {
     p_branch_id: branch,
@@ -69,7 +69,7 @@ export async function saveSheet(branch: string, _: FormState, form: FormData): P
 
 const VOID: Record<string, string> = {
   not_allowed: "ما عندك صلاحية الإلغاء. كلّم المالك",
-  void_day_passed: "إلغاء ورقة أمس يحتاج المالك أو المشرف",
+  void_day_passed: "إلغاء مبيعات أمس يحتاج المالك أو المشرف",
   reason_required: "اكتب سبب الإلغاء بكلمات أكثر",
 };
 
