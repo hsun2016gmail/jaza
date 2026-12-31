@@ -16,6 +16,9 @@ export default defineConfig({
       SUPABASE_URL: "http://localhost:54321",
       SUPABASE_PUBLISHABLE_KEY: "sb_publishable_local",
       SUPABASE_SECRET_KEY: "sb_secret_local",
+      // البوابة المحلية ترد بقراءة ثابتة بدل Claude
+      ANTHROPIC_API_KEY: "local",
+      ANTHROPIC_BASE_URL: "http://localhost:54321",
     },
   },
 });

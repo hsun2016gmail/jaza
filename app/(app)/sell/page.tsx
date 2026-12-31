@@ -82,7 +82,14 @@ export default async function SellPage({ searchParams }: PageProps<"/sell">) {
           ))}
         </nav>
       )}
-      <h1 className="text-xl font-bold">عملية جديدة في {branch.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-bold">عملية جديدة في {branch.name}</h1>
+        {me.org.sheet_on && (
+          <Link href={`/sell/sheet?branch=${branch.id}`} className="grid min-h-11 place-items-center rounded-xl border border-action bg-white px-4 font-bold text-action">
+            ورقة اليومية
+          </Link>
+        )}
+      </div>
       {priced.length === 0 || (team.length === 0 && !me.org.sell_without_worker) ? (
         <Notice>
           {priced.length === 0 ? words.none : `ما فيه ${words.one} مضاف لهذا الفرع.`}{" "}

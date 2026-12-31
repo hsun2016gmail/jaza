@@ -1671,3 +1671,69 @@ test("الباقات: كل ميزة خارج الباقة تنرفض، والن�
   await move();
   assert.equal((await admin("select count(*)::int n from private.hq_log where action like 'غيّر الباقة%' and subject in ('باقات', 'اسم جديد')"))[0].n, 3);
 });
+
+test("ورقة اليومية: كل مبلغ عملية، وما تتكرر، وإلغاؤها كامل، ولمنشأة صاحب النظام فقط", async () => {
+  const file = read("../../supabase/migrations/20270112000000_sheets.sql");
+  await db.exec(file);
+  await db.exec(file); // آمن مرتين
+  const people = {};
+  for (const n of ["boss", "worker", "limited"]) [{ id: people[n] }] = await admin("insert into auth.users (email) values ($1) returning id", [`sheet-${n}@example.com`]);
+  const [{ id: org }] = await admin("select private.setup_organization('sheet-boss@example.com', 'ورقة', 'المالك', array['فرع', 'ثاني']) id");
+  const branches = Object.fromEntries((await admin("select id, name from branches where org_id = $1", [org])).map((b) => [b.name, b.id]));
+  for (const [n, p] of [["worker", "{sell,discount,void,report,expenses}"], ["limited", "{sell}"]])
+    await admin("insert into profiles (user_id, org_id, role, branch_id, name, permissions) values ($1, $2, 'cashier', $3, $4, $5)", [people[n], org, branches["فرع"], n, p]);
+  const barber = async (b) => (await admin("insert into barbers (org_id, branch_id, name) values ($1, $2, 'عامر') returning id", [org, branches[b]]))[0].id;
+  const [b1, b2] = [await barber("فرع"), await barber("ثاني")];
+  const [{ today }] = await admin("select private.business_day($1, now())::text today", [org]);
+  const day = (n) => admin("select ($1::date + $2::int)::text d", [today, n]).then((r) => r[0].d);
+  const lines = [...[10, 15, 15, 55, 25, 15, 40, 25, 30].map((x) => ["card", x * 100]), ["cash", 1500]];
+  const save = (u, o = {}) => as(u, "select record_sheet($1, $2, $3, $4, $5) id", [o.branch ?? branches["فرع"], o.barber ?? b1, o.day ?? today, JSON.stringify(o.lines ?? lines), o.key ?? randomUUID()]).then((r) => r[0].id);
+  const list = (u) => as(u, "select branch_sheets($1) d", [branches["فرع"]]).then((r) => r[0].d);
+
+  // مقفلة لغير منشأة صاحب النظام، وما يقدر المشترك يشغّلها
+  await assert.rejects(save(people.worker), /not_allowed/);
+  await assert.rejects(as(people.boss, "update organizations set sheet_on = true"), denied);
+  await admin("insert into private.platform_admins values ($1)", [people.boss]);
+  await db.exec(file); // تشغيل الملف يفتحها لمنشأة صاحب النظام
+  await admin("delete from private.platform_admins where user_id = $1", [people.boss]);
+
+  const key = randomUUID();
+  const id = await save(people.worker, { key });
+  assert.equal(await save(people.worker, { key }), id); // نفس الطلب
+  await assert.rejects(save(people.worker, { lines: lines.toReversed() }), /duplicate_sheet/); // نفس الورقة بترتيب ثاني
+  let sales = await admin("select * from sales where org_id = $1 order by receipt_no", [org]);
+  assert.deepEqual(sales.map((s) => [s.receipt_no, s.order_no, s.payment, s.total]), lines.map(([p, t], i) => [i + 1, i + 1, p, t]));
+  assert.equal((await admin("select sum(price)::int n from sale_items i join sales s on s.id = i.sale_id where s.org_id = $1", [org]))[0].n, 24500);
+  assert.equal((await as(people.worker, "select * from create_sale($1, $2, 'cash', $3, 1000, $4)", [branches["فرع"], b1, JSON.stringify([{ service_id: (await admin("insert into services (org_id, name, price) values ($1, 'قص', 1000) returning id", [org]))[0].id, qty: 1 }]), randomUUID()]))[0].receipt_no, 11); // البيع بعدها متسلسل
+  assert.deepEqual((await admin("select name, active from services where org_id = $1 and name like 'من%'", [org])), [{ name: "من ورقة اليومية", active: false }]);
+  let d = await list(people.worker);
+  assert.deepEqual(d.sheets.map((s) => [s.barber, s.by, s.count, s.total, s.card, s.cash]), [["عامر", "worker", 10, 24500, 23000, 1500]]);
+  assert.deepEqual(d.live.map((l) => [l.n, l.total]), [[1, 1000]]);
+  assert.deepEqual(await list(people.limited), { sheets: [], live: [] }); // بدون صلاحية التقرير يشوف أوراقه فقط
+
+  for (const [o, error] of [
+    [{ branch: branches["ثاني"], barber: b2 }, /not_allowed/], [{ barber: b2 }, /barber_unavailable/], [{ day: await day(-2) }, /bad_day/], [{ day: await day(1) }, /bad_day/],
+    ...[[], [["card", 0]], [["card", 1.5]], [["card", "10"]], [["gold", 100]], [["card"]], [5], {}, Array(101).fill(["cash", 100])].map((l) => [{ lines: l }, /invalid_sheet/]),
+  ]) await assert.rejects(save(people.worker, o), error);
+  assert.equal((await admin("select count(*)::int n from sales where org_id = $1", [org]))[0].n, 11);
+
+  // الإلغاء يلغي عملياتها كلها، وبعده تنقبل من جديد
+  const cancelSheet = (u, x = id, reason = "ورقة غلط") => as(u, "select void_sheet($1, $2)", [x, reason]);
+  await assert.rejects(cancelSheet(people.limited), /not_allowed/);
+  await assert.rejects(cancelSheet(U.owner), /not_allowed/);
+  await assert.rejects(cancelSheet(people.worker, id, "x"), /reason_required/);
+  await cancelSheet(people.worker);
+  sales = await admin("select * from sales where org_id = $1 and sheet_id is not null", [org]);
+  assert.ok(sales.every((s) => s.void_reason === "ورقة غلط"));
+  assert.equal((await list(people.worker)).sheets.length, 0);
+  await save(people.worker);
+  const old = await save(people.worker, { day: await day(-1) });
+  await assert.rejects(cancelSheet(people.worker, old), /void_day_passed/);
+  await cancelSheet(people.boss, old);
+
+  // حد قراءة الصور
+  const reads = [];
+  for (let i = 0; i < 31; i++) reads.push((await as(people.worker, "select begin_sheet_read($1) ok", [branches["فرع"]]))[0].ok);
+  assert.deepEqual([reads[29], reads[30]], [true, false]);
+  for (const q of ["select begin_sheet_read(null)", "select branch_sheets(null)", "select void_sheet(null, '')"]) await assert.rejects(as(null, q, [], "anon"), denied);
+});

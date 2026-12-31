@@ -5,7 +5,7 @@ import { useState } from "react";
 const MAX = 190_000; // حد قاعدة البيانات 200 ألف حرف
 
 /** يصغّر الصورة في الجوال نفسه: أسرع في الرفع، ويشيل موقع التصوير وبياناته. */
-async function shrink(file: File, size: number, photo: boolean, max = MAX): Promise<string | null> {
+export async function shrink(file: File, size: number, photo: boolean, max = MAX): Promise<string | null> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();

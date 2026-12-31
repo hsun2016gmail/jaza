@@ -56,6 +56,18 @@ async function until(name, check) {
 const sql = (...args) =>
   execFileSync(join(PG, "psql"), ["-h", "127.0.0.1", "-p", DB, "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+/** رد ثابت بدل Claude لاختبار ورقة اليومية: ورقة حقيقية فيها 9 شبكة وواحد كاش. */
+function sheetReply({ messages }) {
+  const { source } = messages[0].content.find((c) => c.type === "image");
+  const jpeg = source.media_type === "image/jpeg" && source.data.startsWith("/9j/");
+  const read = {
+    amounts: [10, 15, 15, 55, 25, 15, 40, 25, 30].map((amount) => ({ amount, payment: "card", sure: amount !== 55 })).concat({ amount: 15, payment: "cash", sure: true }),
+    written_total: 245,
+    terminal: { total: 230, count: 9 },
+  };
+  return { id: "msg_local", type: "message", role: "assistant", model: "local", stop_reason: jpeg ? "end_turn" : "refusal", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify(read) }] };
+}
+
 try {
   execFileSync(join(PG, "initdb"), ["-D", join(dir, "db"), "-U", "postgres", "-A", "trust", "-E", "UTF8", "--locale=C"], { ...user, stdio: "ignore" });
   run("postgres", join(PG, "postgres"), ["-D", join(dir, "db"), "-p", String(DB), "-k", dir, "-h", "127.0.0.1"], user);
@@ -122,6 +134,11 @@ try {
   // بوابة بنفس روابط Supabase: ترفض أي طلب بدون مفتاح، وتعطي المفتاح السري دور service_role
   http
     .createServer((req, res) => {
+      if (req.url.startsWith("/v1/messages")) {
+        let body = "";
+        req.on("data", (d) => (body += d));
+        return req.on("end", () => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(sheetReply(JSON.parse(body)))));
+      }
       const m = req.url.match(/^\/(auth|rest)\/v1(\/.*)$/);
       const open = m && m[2].startsWith("/.well-known/");
       if (!m || (!open && req.method !== "OPTIONS" && ![KEY, SECRET].includes(req.headers.apikey))) return res.writeHead(401).end();

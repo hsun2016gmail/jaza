@@ -43,6 +43,8 @@ type Person = {
     prep_on?: boolean;
     /** ناقصة لين يتشغّل ملف البيجر */
     pager_on?: boolean;
+    /** ورقة اليومية: ميزة خاصة لمنشأة مالك النظام */
+    sheet_on?: boolean;
     pager_message?: string;
   } & Shop;
 };
